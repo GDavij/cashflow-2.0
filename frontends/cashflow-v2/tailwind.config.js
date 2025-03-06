@@ -30,6 +30,8 @@ module.exports = {
         "white-800": "#666",
 
         "black-0": "#000",
+        
+        "transparent": "#00000000",
     },
   },
   plugins: [require("tailwindcss-motion")],

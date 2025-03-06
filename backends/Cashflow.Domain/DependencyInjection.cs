@@ -5,6 +5,7 @@ using Cashflow.Domain.Features.FinancialDistribution.GetBankAccount;
 using Cashflow.Domain.Features.FinancialDistribution.ListAccountTypes;
 using Cashflow.Domain.Features.FinancialDistribution.ListBankAccounts;
 using Cashflow.Domain.Features.FinancialDistribution.UpdateBankAccount;
+using Cashflow.Domain.Features.TransactionControl.EndpointHandlers.ListTransactionTypes;
 using Cashflow.Domain.Features.TransactionControl.EventHandlers;
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
@@ -28,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<GetBankAccountHandler>();
 
         services.AddScoped<ListAccountTypesHandler>();
+
+        services.AddScoped<ListTransactionTypesHandler>();
 
         //Event Handlers
         services.AddScoped<AlterTransactionRegisteredEventHandler>();

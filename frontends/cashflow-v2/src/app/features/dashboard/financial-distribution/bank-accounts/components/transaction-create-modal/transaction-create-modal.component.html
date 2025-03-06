@@ -1,0 +1,53 @@
+<app-modal [title]="'Create Transaction for ' + currentBankAccount.name">
+    <form class="flex flex-col gap-6 justify-between h-full flex-shrink-0 flex-grow" [formGroup]="form">
+        <div class="flex flex-col gap-2">
+
+            <app-form-field label="Description">
+                <app-input placeholder="House Rent" formControlName="description"/>
+            </app-form-field>
+            
+            <app-form-field label="Type">
+                <app-select [options]="transactionTypesOptions" formControlName="transactionType">
+                    <app-select-container>
+                        @for (transactionOption of transactionTypesOptions; track transactionOption.value) {
+                            <app-select-option [option]="transactionOption">{{ transactionOption.label }}</app-select-option>
+                        }
+                    </app-select-container>
+                </app-select>
+            </app-form-field>
+            
+            <app-form-field label="Amount">
+            <app-input placeholder="1000" type="number" formControlName="amount"/>
+        </app-form-field>
+
+        <app-form-field label="Gonna impose a Boundary?">
+            <app-checkmark formControlName="gonnaUseBoundary"/>
+        </app-form-field>
+        
+        @if (gonnaDefineBoundaryForTransaction()) {
+            <app-form-field label="Category to Boundary to">
+                <app-select [options]="categoriesOptions" formControlName="category">
+                    <app-select-container>
+                        @for (categoryOption of categoriesOptions; track categoryOption.value) {
+                            <app-select-option [option]="categoryOption">{{ categoryOption.label }}</app-select-option>
+                        }
+                    </app-select-container>
+                </app-select>
+            </app-form-field>
+        }
+    </div>
+
+    <div class="flex flex-col gap-2 items-center w-full">
+        <div class="w-full">
+
+            <app-button (click)="createTransaction()" [loading]="isCreatingTransaction" className="w-full flex-1">
+                Create Transaction
+            </app-button>
+        </div>
+
+        <span (click)="createRecurrencyInstead()" class="text-sm text-white-400 font-semibold underline hover:text-primary-hover cursor-pointer">Or wanna create a recurrency for this bank account?</span>
+    </div>
+        
+        
+    </form>
+</app-modal>

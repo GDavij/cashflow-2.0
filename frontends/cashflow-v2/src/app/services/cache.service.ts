@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import { firstValueFrom, Observable, of, Subject } from 'rxjs';
+import { CacheResult } from '../models/cache';
 
 @Injectable({
   providedIn: 'root'
@@ -10,7 +11,7 @@ export class CacheService {
 
   constructor() { }
 
-  getOrResolveTo<T>(resolve: () => Observable<T>, key: string): { subject: Subject<T>, cancelSubscription: () => void } {
+  getOrResolveTo<T>(resolve: () => Observable<T>, key: string): CacheResult<T>{
     const subject = new Subject<T>;
 
     if (this.cacheMap.has(key)) {

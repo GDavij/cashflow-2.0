@@ -27,7 +27,7 @@ export class InputComponent implements ControlValueAccessor {
   @Input() type: 'text' | 'number' = 'text';
   @Input() mask: string | null = null;
 
-  value: any;
+  value: any = '';
 
   writeValue(value: any): void {
     this.value = value;

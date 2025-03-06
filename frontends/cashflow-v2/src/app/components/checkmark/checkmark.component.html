@@ -1,0 +1,10 @@
+<app-button type="button" (click)="toggle()" [disabled]="disabled" className="text-2xl min-w-8 max-w-8 max-h-8 min-h-8 w-8 h-8 p-0 flex flex-shrink-0 flex-grow-0 bg-transparent hover:bg-white-50 active:bg-white-100" >
+    <div class="flex items-center justify-center w-8 h-8">
+
+        @if (value) {
+            <ng-icon name="matCheckBoxRound" class="size-8 text-primary-active"/>
+        } @else {
+            <ng-icon name="matCheckBoxOutlineBlankRound" class="size-8 text-white-300"/>
+        }
+    </div>
+</app-button>

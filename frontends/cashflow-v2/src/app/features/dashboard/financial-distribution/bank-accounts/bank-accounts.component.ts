@@ -12,12 +12,14 @@ import { Option } from '../../../../components/select/select.models';
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { FinancialDistributionService } from '../../../../services/financial-distribution.service';
 import { CacheService } from '../../../../services/cache.service';
-import { catchError, EMPTY, finalize, retry } from 'rxjs';
+import { catchError, EMPTY, finalize, firstValueFrom, retry } from 'rxjs';
 import { SelectOptionComponent } from '../../../../components/select/select-option/select-option.component';
 import { LoaderComponent } from "../../../../components/loader/loader.component";
 import { DividerComponent } from '../../../../components/divider/divider.component';
 import { CommonModule, CurrencyPipe } from '@angular/common';
 import { TransactionAccordionComponent } from './components/transaction-accordion/transaction-accordion.component';
+import { Dialog } from '@angular/cdk/dialog';
+import { TransactionCreateModalComponent } from './components/transaction-create-modal/transaction-create-modal.component';
 
 @Component({
   selector: 'app-bank-accounts',
@@ -48,7 +50,8 @@ export class BankAccountsComponent implements OnInit {
   constructor(
     private readonly _financialDistributionService: FinancialDistributionService,
     private readonly _cacheService: CacheService,
-    private readonly _router: Router
+    private readonly _router: Router,
+    private readonly _dialog: Dialog
   ) {}
 
   ngOnInit(): void {
@@ -66,6 +69,14 @@ export class BankAccountsComponent implements OnInit {
       this.currentBankAccount?.id,
     ])
 
+  }
+
+  async createTransaction(): Promise<void> {
+    const dialog = this._dialog.open(TransactionCreateModalComponent, {
+      data: this.currentBankAccount
+    });
+  
+    await firstValueFrom(dialog.closed)
   }
 
   private viewBankAccount(bankAccount: BankAccountListItem): void {
@@ -92,6 +103,8 @@ export class BankAccountsComponent implements OnInit {
   }
 
   private loadBankAccounts() {
+    this.isLoadingCurrentBankAccount = true;
+
     this._financialDistributionService
       .listBankAccounts()
       .pipe(
@@ -100,6 +113,7 @@ export class BankAccountsComponent implements OnInit {
           console.error({ httpError });
           return EMPTY;
         }),
+        finalize(() => this.isLoadingCurrentBankAccount = false)
       )
       .subscribe((bankAccounts) => {
         this.bankAccounts = bankAccounts;

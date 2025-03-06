@@ -5,6 +5,12 @@ export class DateHelper {
     return new Date();
   }
 
+  public static get currentDateIgnoreTime(): Date {
+    const date = new Date();
+    date.setHours(0, 0, 0, 0);
+    return date;
+  }
+
   public static get currentYear(): number {
     return this.currentDate.getUTCFullYear();
   }

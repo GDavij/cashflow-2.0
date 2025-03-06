@@ -11,6 +11,7 @@ import { LoaderComponent } from "../loader/loader.component";
 export class ButtonComponent {
   mergeClasses = twMerge
 
+  @Input() type: string = '';
   @Input() className: string = '';
   @Input() disabled: boolean = false;
   @Input() loading: boolean = false;
