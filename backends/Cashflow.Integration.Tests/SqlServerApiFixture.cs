@@ -61,7 +61,7 @@ public sealed class SqlServerApiFixture : IAsyncLifetime
             IF NOT EXISTS (SELECT 1 FROM Roles WHERE Id = 2)
             BEGIN
                 SET IDENTITY_INSERT Roles ON;
-                INSERT INTO Roles (Id, Name) VALUES (2, 'User');
+                INSERT INTO Roles (Id, Role) VALUES (2, 'User');
                 SET IDENTITY_INSERT Roles OFF;
             END
             IF NOT EXISTS (SELECT 1 FROM TransactionMethods WHERE Id = 1)
