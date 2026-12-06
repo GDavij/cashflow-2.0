@@ -6,7 +6,7 @@ namespace Cashflow.Infrastructure.RequestPipeline;
 public class AuthenticatedUser : IAuthenticatedUser
 {
     public long Id { get; private set; }
-    public string Email { get; init; }
+    public string Email { get; init; } = string.Empty;
     public Roles Role { get; init; }
     public Guid TraceIdentifier { get; private set; }
     public string? IpAddress { get; init; }

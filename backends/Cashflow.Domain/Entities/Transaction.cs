@@ -10,11 +10,11 @@ public class Transaction : OwnableEntity<Transaction>
     public BankAccount? BankAccount { get; private set; }
     public long? CategoryId { get; private set; }
     public Category? Category { get; private set; }
-    public string Description { get; private set; }
+    public string Description { get; private set; } = string.Empty;
     public DateTime DoneAt { get; private set; }
     public short Month { get; private set; }
     public short TransactionMethodId { get; private set; }
-    public TransactionMethod TransactionMethod { get; private set; }
+    public TransactionMethod TransactionMethod { get; private set; } = null!;
     public decimal Value { get; private set; }
     public int Year { get; private set; }
 

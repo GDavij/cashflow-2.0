@@ -4,5 +4,5 @@ namespace Cashflow.Domain.Entities;
 
 public class Role : ValueObject<short>
 {
-    public string Name { get; init; }
+    public string Name { get; init; } = string.Empty;
 }
