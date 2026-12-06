@@ -126,8 +126,6 @@
         }
       </ul>
 
-      <div #scrollSentinel class="h-1 w-full" aria-hidden="true"></div>
-
       @if (hasMore()) {
         <div class="flex justify-center pt-2">
           <button id="load-more-btn" type="button" class="btn" (click)="loadMore()">
@@ -135,6 +133,8 @@
           </button>
         </div>
       }
+
+      <div #scrollSentinel class="h-1 w-full" aria-hidden="true"></div>
     }
   </section>
 </div>
