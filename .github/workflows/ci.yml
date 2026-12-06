@@ -1,0 +1,123 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: read-only token, no secrets, no write scopes.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  SOLUTION: backends/Cashflow.sln
+
+jobs:
+  backend:
+    name: backend (.NET, gating)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore "$SOLUTION"
+      - name: Build (warnings as errors)
+        run: dotnet build "$SOLUTION" --no-restore -c Release -warnaserror
+      - name: Domain unit tests with coverage (offline)
+        run: >
+          dotnet test backends/Cashflow.Domain.Tests --no-build -c Release
+          --collect:"XPlat Code Coverage"
+          --results-directory ./TestResults
+          --logger "trx;LogFileName=unit.trx"
+      - name: Vulnerability audit (direct and transitive)
+        shell: bash
+        run: |
+          dotnet list "$SOLUTION" package --vulnerable --include-transitive 2>&1 | tee vulnerabilities.txt
+          if grep -q "has the following vulnerable packages" vulnerabilities.txt; then
+            echo "::error::Vulnerable NuGet packages found"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: backend-test-and-coverage
+          path: |
+            TestResults/**
+            vulnerabilities.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+  integration:
+    name: integration (SQL Server Testcontainers, gating)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      # Applies the real SQL migrations from dev-ops/migrations to a throwaway
+      # mcr.microsoft.com/mssql/server:2022 container and checks the EF Core mapping against it.
+      - name: Integration tests
+        run: >
+          dotnet test backends/Cashflow.Integration.Tests -c Release
+          --collect:"XPlat Code Coverage"
+          --results-directory ./TestResults-integration
+          --logger "trx;LogFileName=integration.trx"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: integration-test-results
+          path: TestResults-integration/**
+          if-no-files-found: warn
+          retention-days: 14
+
+  frontend:
+    # Known debt, tracked in MEM-193: Angular 19 is out of support and the lockfile has open
+    # advisories. Reported, not gating, until the dependencies are migrated.
+    name: frontend (Angular, informational)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: frontends/cashflow-v2
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontends/cashflow-v2/package-lock.json
+      - run: npm ci
+      - run: npx ng build
+      - name: Unit tests with coverage (headless Chrome)
+        run: npx ng test --no-watch --no-progress --browsers=ChromeHeadlessCI --code-coverage
+      - name: Dependency audit (fails while advisories are open)
+        run: npm audit --audit-level=high
+
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/dependency-review-action@v5
+        with:
+          fail-on-severity: high
