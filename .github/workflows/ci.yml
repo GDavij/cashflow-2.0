@@ -128,7 +128,7 @@ jobs:
           exit 1
 
       - name: Run Playwright E2E + axe-core suite against real API
-        run: npm run test:e2e
+        run: npx playwright test --reporter=list,html
 
       - name: Stop Cashflow.API
         if: always()
