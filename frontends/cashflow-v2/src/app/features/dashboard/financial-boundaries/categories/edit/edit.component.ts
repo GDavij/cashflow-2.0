@@ -1,214 +1,79 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
-import { FormsModule, FormGroup, FormBuilder, ReactiveFormsModule, Validators, FormControl } from '@angular/forms';
-import { CdkMenuModule } from '@angular/cdk/menu';
-import { FINANCIAL_BOUNDARIES } from '../../../../../enums/FINANCIAL_BOUNDARIES';
-import { CommonModule, NgIf } from '@angular/common';
-import { catchError, of, retry, tap } from 'rxjs';
-import { ButtonComponent } from "../../../../../components/button/button.component";
-import { FinancialBoundariesService } from '../../../../../services/financial-boundaries.service';
-import { Category, SaveCategoryPayload } from '../../../../../models/financial-boundaries/category';
-import { CacheService } from '../../../../../services/cache.service';
-import { Dialog } from '@angular/cdk/dialog';
-import { DeleteComponent } from '../../../../../components/dialogs/delete/delete.component';
-import { DividerComponent } from '../../../../../components/divider/divider.component';
-import { InputComponent } from '../../../../../components/input/input.component';
-import { FormFieldComponent } from "../../../../../components/form-field/form-field.component";
-import { SelectComponent } from "../../../../../components/select/select.component";
-import { SelectContainerComponent } from "../../../../../components/select/select-container/select-container.component";
-import { Option } from '../../../../../components/select/select.models';
-import { FINANCIAL_BOUNDARIES_OPTIONS } from '../../../../../constants/FINANCIAL_BOUNDARIES';
-import { SelectOptionComponent } from '../../../../../components/select/select-option/select-option.component';
-import { LoaderComponent } from "../../../../../components/loader/loader.component";
+import { Component, OnInit, inject, signal } from '@angular/core';
+import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { BoundaryType, CashflowStoreService } from '../../../../../state/cashflow-store.service';
 
 @Component({
-  selector: 'app-edit',
-  imports: [FormsModule, ReactiveFormsModule, CdkMenuModule, CommonModule, ButtonComponent, RouterModule, DividerComponent, InputComponent, FormFieldComponent, SelectComponent, SelectContainerComponent, SelectOptionComponent, LoaderComponent],
+  selector: 'app-category-edit',
+  imports: [ReactiveFormsModule, RouterLink],
   templateUrl: './edit.component.html',
-  styleUrl: './edit.component.scss'
+  styleUrl: './edit.component.scss',
 })
 export class EditComponent implements OnInit {
-  readonly financialBoundaries: Option<FINANCIAL_BOUNDARIES>[] = FINANCIAL_BOUNDARIES_OPTIONS;
-  readonly activeOptions: Option<boolean>[] = [
-    {
-      label: "Active",
-      value: true
-    },
-    {
-      label: "Deactivate",
-      value: false
-    }
-  ]
+  private readonly fb = inject(FormBuilder);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  readonly store = inject(CashflowStoreService);
 
-  fetchedCategory: Category | null = null;
-  
-  isLoadingCurrentCategory: boolean = false;
-  isSavingCategory: boolean = false;
-  isDeletingCategory: boolean = false;
+  readonly categoryId = signal<number | null>(null);
+  readonly errorMessage = signal<string | null>(null);
 
-  hasBoundary = new FormControl(FINANCIAL_BOUNDARIES.NONE);
-  form!: FormGroup;
-
-  constructor(
-    private readonly _activatedRoute: ActivatedRoute,
-    private readonly _router: Router,
-    private readonly _fb: FormBuilder,
-    private readonly _financialBoundariesService: FinancialBoundariesService,
-    private readonly _cacheService: CacheService,
-    private readonly _dialog: Dialog) { }
-
-  get id(): string | null {
-    return this._activatedRoute.snapshot.paramMap.get('id') ?? null;
-  }
+  readonly form = this.fb.group({
+    name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
+    boundaryType: ['money' as BoundaryType, [Validators.required]],
+    boundaryValue: [500 as number | null],
+    bucketName: [''],
+    active: [true],
+  });
 
   ngOnInit(): void {
-    this.createForm();
-    this.hasBoundary.valueChanges.subscribe(value => {
-      this.changeBoundaryTo(value!);
-    })
-
-    if (this.id) {
-      this.loadCategory();
-    }
-    
-  }
-
-  createForm() {
-    this.form = this._fb.group({
-      name: ['', [Validators.required, Validators.minLength(2), Validators.maxLength(60)]],
-    })
-
-    this.changeBoundaryTo(FINANCIAL_BOUNDARIES.MONEY)
-  }
-
-  resetForm() {
-    if (this.id) {
-      this.loadExistingCategoryToForm(this.fetchedCategory!)
-      return
-    }
-    
-    this.createForm()
-    return
-  }
-
-  private loadExistingCategoryToForm(category: Category) {
-    this.form.patchValue({
-      name: category.name,
-    })
-    this.form.addControl('active', new FormControl<boolean>(category.active, [Validators.required]));
-
-    if (category.maximumBudgetInvestment) {
-      this.changeBoundaryTo(FINANCIAL_BOUNDARIES.PERCENTAGE_OVER_DEPOSIT);
-      this.form.patchValue({
-        maximumBudgetInvestment: this.asPercentage(category.maximumBudgetInvestment)
-      });
-    } else if (category.maximumMoneyInvestment) {
-      this.changeBoundaryTo(FINANCIAL_BOUNDARIES.MONEY);
-      this.form.patchValue({
-        maximumMoneyInvestment: category.maximumMoneyInvestment
-      })
-    } else {
-      this.changeBoundaryTo(FINANCIAL_BOUNDARIES.NONE);
+    const rawId = this.route.snapshot.paramMap.get('id');
+    if (rawId) {
+      const id = Number(rawId);
+      const existing = this.store.categories().find((c) => c.id === id);
+      if (existing) {
+        this.categoryId.set(existing.id);
+        this.form.patchValue({
+          name: existing.name,
+          boundaryType: existing.boundaryType,
+          boundaryValue: existing.boundaryValue,
+          bucketName: existing.bucketName ?? '',
+          active: existing.active,
+        });
+      }
     }
   }
 
-  changeBoundaryTo(boundaryValue: FINANCIAL_BOUNDARIES) {
-    switch (boundaryValue) {
-      case FINANCIAL_BOUNDARIES.MONEY:
-        this.form.removeControl('maximumBudgetInvestment');
-        this.form.addControl('maximumMoneyInvestment', new FormControl<number | null>(null, [Validators.required, Validators.min(0)]))
-        break;
-
-      case FINANCIAL_BOUNDARIES.PERCENTAGE_OVER_DEPOSIT:
-        this.form.removeControl('maximumMoneyInvestment');
-        this.form.addControl('maximumBudgetInvestment', new FormControl<number | null>(null, [Validators.required, Validators.min(1), Validators.max(100)]));
-        break
-
-      default:
-        this.form.removeControl('maximumBudgetInvestment');
-        this.form.removeControl('maximumMoneyInvestment');      
-    }
-
-    if (this.hasBoundary.value !== boundaryValue) {
-      console.log({boundaryValue})
-      this.hasBoundary.setValue(boundaryValue);
-    }
-
-    this.form.updateValueAndValidity();
-  }
-
-  handleSubmit() {
-    if (this.form.invalid || this.isSavingCategory) {
+  onSubmit(): void {
+    this.form.markAllAsTouched();
+    if (this.form.invalid) {
+      this.errorMessage.set('Revise os campos destacados antes de salvar.');
       return;
     }
 
-    this.isSavingCategory = true;
+    const raw = this.form.getRawValue();
+    const boundaryType = raw.boundaryType ?? 'none';
+    const boundaryValue = boundaryType === 'none' ? null : Number(raw.boundaryValue ?? 0);
 
-    const { name, maximumBudgetInvestment, maximumMoneyInvestment, active } = this.form.value;
-    const payload: SaveCategoryPayload = {
-      id: Number(this.id),
-      name,
-      maximumBudgetInvestment: this.asPercentualOrUndefined(maximumBudgetInvestment),
-      maximumMoneyInvestment,
-      active
+    if (boundaryType === 'money' && (boundaryValue === null || boundaryValue < 0)) {
+      this.errorMessage.set('Informe um limite em reais maior ou igual a zero.');
+      return;
+    }
+    if (boundaryType === 'percentage' && (boundaryValue === null || boundaryValue < 1 || boundaryValue > 100)) {
+      this.errorMessage.set('Informe um percentual entre 1 e 100.');
+      return;
     }
 
-    this._financialBoundariesService.saveCategory(payload).pipe(retry(3), catchError(httpError => {
-      console.error({ httpError });
-      return of(null)
-    })).subscribe(savedResult => {
-      this.isSavingCategory = false;
-      this._cacheService.invalidate(`category-${this.id}`)
-      if (savedResult) {
-        this._router.navigate(['/categories'])
-      }
-    })
-  }
-
-  loadCategory() {
-    this._cacheService.getOrResolveTo(() => this._financialBoundariesService.getCategoryById(this.id!), `category-${this.id}`).subject.subscribe(category => {
-      this.fetchedCategory = category;
-      this.loadExistingCategoryToForm(this.fetchedCategory);
-    })
-  }
-
-  asPercentage(value: number) {
-    if (value) {
-      return value * 100;
-    }
-
-    return null;
-  }
-
-
-  openDeleteDialog() {
-    const dialogRef = this._dialog.open<boolean>(DeleteComponent, {
-      data: `Are you sure about deleting category ${this.form.get('name')?.value}`
+    this.errorMessage.set(null);
+    this.store.saveCategory({
+      id: this.categoryId() ?? undefined,
+      name: raw.name ?? '',
+      boundaryType,
+      boundaryValue,
+      bucketName: raw.bucketName?.trim() ? raw.bucketName.trim() : null,
+      active: Boolean(raw.active),
     });
 
-    dialogRef.closed.subscribe((shouldDelete) => {
-      if (shouldDelete) {
-        this.isDeletingCategory = true;
-        this.form.disable();
-        this._financialBoundariesService.deleteCategory(this.fetchedCategory!).pipe(retry(3), catchError(httpError => {
-          console.error({ httpError });
-          return of(null)
-        })).subscribe(() => {
-          this._router.navigate(['/categories']);
-        });
-      }
-
-      return;      
-    })
+    void this.router.navigate(['/categories']);
   }
-
-  private asPercentualOrUndefined(value: number | undefined) {
-    if (!value) {
-      return undefined;
-    }
-
-    return value / 100
-  }
-
-
 }

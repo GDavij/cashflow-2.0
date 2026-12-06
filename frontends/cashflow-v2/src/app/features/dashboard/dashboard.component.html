@@ -1,54 +1,98 @@
-<div class="w-screen flex flex-col items-center gap-6 mb-6">
-
-
-  <section class="flex flex-col bg-white-0 w-full sm:w-3/4 min-h-12 px-6 py-4 motion-preset-slide-down-lg flex-wrap">
-    <section class="flex justify-between items-end flex-wrap gap-4">
-      <div class="w-fit flex flex-col gap-2">
-        <h1 class="text-3xl text-white-800 motion-preset-slide-left-lg motion-delay-200">Dashboard</h1>
-        <app-divider class="motion-preset-slide-right-lg motion-duration-700 motion-delay-200" />
-        <h3 class="text-xl text-white-700 motion-preset-slide-left-lg motion-delay-200"> Know what you can do </h3>
+<div class="flex flex-col gap-5">
+  <section class="island flex flex-wrap items-center justify-between gap-4" aria-labelledby="guided-title">
+    <div class="flex flex-col gap-1.5">
+      <div class="flex items-center gap-2">
+        <span class="badge badge-secondary">{{ nextStep().badge }}</span>
       </div>
+      <h1 id="guided-title" class="text-2xl font-bold" style="color: var(--text-strong);">
+        {{ nextStep().title }}
+      </h1>
+      <p class="text-sm" style="color: var(--text-muted);">{{ nextStep().description }}</p>
+    </div>
 
-      <div class="flex gap-2 sm:flex-row flex-col items-end w-full">
-        <div class="flex w-full flex-wrap min-h-52 justify-center gap-6">
-          @for (feature of features; track feature) {
-          <div class="flex-1 max-w-96 gap-4 px-2 py-4 flex border border-white-50 shadow-sm flex-col">
-            <div class="flex-1 flex flex-col items-center justify-center">
-              <div class="text-4xl text-white-800">{{feature.name}}</div>
-              <div class="text-xl text-white-700">{{feature.description}}</div>
-            </div>
-            <div class="flex-0 flex justify-center items-center px-4 py-2">
-              <app-button class="w-full" routerLink="{{feature.route}}">{{feature.callToAction}}</app-button>
-            </div>
-          </div>
-          }
-
-
-
-
-        </div>
-
-
-
-
-      </div>
-    </section>
-
+    <a [routerLink]="nextStep().route" class="btn btn-primary">
+      {{ nextStep().ctaLabel }}
+    </a>
   </section>
 
+  <section class="grid grid-cols-1 gap-4 md:grid-cols-3" aria-label="Resumo financeiro">
+    <article class="island flex flex-col gap-2">
+      <span class="text-sm font-semibold" style="color: var(--text-muted);">Saldo consolidado (buckets ativos)</span>
+      <p class="tabular text-2xl font-bold" style="color: var(--text-strong);">
+        {{ store.totalBalance() | currency: 'BRL' : 'symbol' : '1.2-2' }}
+      </p>
+      <span class="text-xs" style="color: var(--text-muted);">
+        Soma de {{ store.buckets().length }} buckets configurados
+      </span>
+    </article>
 
-  <section class="flex flex-col bg-white-0 w-full sm:w-3/4 min-h-12 px-6 py-4 motion-preset-slide-down-lg flex-wrap">
-    <section class="flex flex-col w-full gap-6">
+    <article class="island flex flex-col gap-2">
+      <span class="text-sm font-semibold" style="color: var(--text-muted);">Saídas registradas</span>
+      <p class="tabular text-2xl font-bold" style="color: var(--accent-warm);">
+        {{ store.monthlyExpenses() | currency: 'BRL' : 'symbol' : '1.2-2' }}
+      </p>
+      <span class="text-xs" style="color: var(--text-muted);">
+        {{ store.uncategorizedCount() }} pendente(s) de categoria
+      </span>
+    </article>
 
-      <div class="w-fit flex flex-col gap-2">
-        <h1 class="text-3xl text-white-800 motion-preset-slide-left-lg motion-delay-200"> Transactions </h1>
-        <app-divider class="motion-preset-slide-right-lg motion-duration-700 motion-delay-200" />
-        <h3 class="text-xl text-white-700 motion-preset-slide-left-lg motion-delay-200"> What Happened </h3>
+    <article class="island flex flex-col gap-2">
+      <span class="text-sm font-semibold" style="color: var(--text-muted);">
+        Progresso · {{ store.reserveBucket()?.nickname ?? 'Reserva calma' }}
+      </span>
+      <p class="tabular text-2xl font-bold" style="color: var(--secondary);">
+        {{ store.reserveProgressPercent() }}%
+      </p>
+      <div
+        role="progressbar"
+        aria-label="Progresso do bucket de reserva"
+        [attr.aria-valuenow]="store.reserveProgressPercent()"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        class="h-2.5 w-full overflow-hidden rounded-full"
+        style="background: var(--surface-muted);"
+      >
+        <div
+          class="h-full rounded-full"
+          [style.width.%]="store.reserveProgressPercent()"
+          style="background: var(--secondary);"
+        ></div>
       </div>
-
-
-    </section>
-
+    </article>
   </section>
 
+  <section class="grid grid-cols-1 gap-4 md:grid-cols-3" aria-label="Fluxos principais">
+    <article class="island flex flex-col justify-between gap-4">
+      <div class="flex flex-col gap-1.5">
+        <span class="badge badge-primary w-fit">Fluxo 1</span>
+        <h2 class="text-lg font-bold" style="color: var(--text-strong);">Categorias &amp; Limites</h2>
+        <p class="text-sm" style="color: var(--text-muted);">
+          Crie ou edite categorias, defina tetos em reais ou percentual e vincule a buckets.
+        </p>
+      </div>
+      <a routerLink="/categories" class="btn">Abrir Categorias</a>
+    </article>
+
+    <article class="island flex flex-col justify-between gap-4">
+      <div class="flex flex-col gap-1.5">
+        <span class="badge badge-secondary w-fit">Fluxo 2</span>
+        <h2 class="text-lg font-bold" style="color: var(--text-strong);">Transações</h2>
+        <p class="text-sm" style="color: var(--text-muted);">
+          Lista contínua com rolagem infinita e lançamento operando diretamente no bucket (Adicionar, Remover ou Definir).
+        </p>
+      </div>
+      <a routerLink="/transactions" class="btn">Abrir Transações</a>
+    </article>
+
+    <article class="island flex flex-col justify-between gap-4">
+      <div class="flex flex-col gap-1.5">
+        <span class="badge badge-warm w-fit">Fluxo 3</span>
+        <h2 class="text-lg font-bold" style="color: var(--text-strong);">Buckets (Cartão &amp; Dinheiro)</h2>
+        <p class="text-sm" style="color: var(--text-muted);">
+          Gerencie cartões (sem número completo/CVV) e dinheiro com prévia interativa segura.
+        </p>
+      </div>
+      <a routerLink="/buckets" class="btn">Abrir Buckets</a>
+    </article>
+  </section>
 </div>

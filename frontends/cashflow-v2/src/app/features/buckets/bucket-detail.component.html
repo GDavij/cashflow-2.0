@@ -1,0 +1,170 @@
+<div class="flex flex-col gap-5">
+  <section class="island flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2">
+        <a routerLink="/" class="text-sm font-semibold underline" style="color: var(--primary);">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <a routerLink="/buckets" class="text-sm font-semibold underline" style="color: var(--primary);">Buckets</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-sm font-semibold" style="color: var(--text-muted);">{{ bucket()?.nickname }}</span>
+      </div>
+      <h1 class="text-2xl font-bold" style="color: var(--text-strong);">
+        {{ bucket()?.kind === 'card' ? 'Editar bucket de Cartão' : 'Editar bucket de Dinheiro' }}
+      </h1>
+      <p class="text-sm" style="color: var(--text-muted);">
+        {{
+          bucket()?.kind === 'card'
+            ? 'Por segurança, nunca coletamos nem armazenamos número completo do cartão ou CVV.'
+            : 'Moeda em dinheiro: configuração em etapa única, sem verso.'
+        }}
+      </p>
+    </div>
+
+    <a routerLink="/buckets" class="btn">Voltar para Buckets</a>
+  </section>
+
+  @if (bucket(); as current) {
+    <div class="grid grid-cols-1 gap-5 lg:grid-cols-12">
+      <section class="lg:col-span-5">
+        <app-bucket-3d-preview
+          [kind]="current.kind"
+          [face]="current.kind === 'card' && step() === 2 ? 'back' : 'front'"
+          [nickname]="form.controls.nickname.value ?? ''"
+          [brand]="form.controls.brand.value ?? ''"
+          [last4]="form.controls.last4.value ?? ''"
+          [expiry]="form.controls.expiry.value ?? ''"
+          [cardType]="form.controls.cardType.value ?? 'credito'"
+        />
+      </section>
+
+      <section class="island lg:col-span-7">
+        @if (errorMessage()) {
+          <div role="alert" class="mb-4 rounded-xl px-4 py-3 text-sm font-semibold" style="background: var(--danger-surface); color: var(--danger); border: 1px solid var(--danger);">
+            {{ errorMessage() }}
+          </div>
+        }
+
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col gap-4" novalidate>
+          @if (current.kind === 'card') {
+            @if (step() === 1) {
+              <h2 class="text-lg font-bold" style="color: var(--text-strong);">Passo 1 de 2 — Frente do cartão</h2>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="bucket-nickname" class="text-sm font-semibold" style="color: var(--text-strong);">
+                  Apelido do cartão <span aria-hidden="true">*</span>
+                </label>
+                <input id="bucket-nickname" type="text" formControlName="nickname" class="cf-input" />
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label for="card-brand" class="text-sm font-semibold" style="color: var(--text-strong);">Bandeira</label>
+                  <select id="card-brand" formControlName="brand" class="cf-select">
+                    <option value="Mastercard">Mastercard</option>
+                    <option value="Visa">Visa</option>
+                    <option value="Elo">Elo</option>
+                    <option value="Outro">Outro</option>
+                  </select>
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="card-type" class="text-sm font-semibold" style="color: var(--text-strong);">Tipo</label>
+                  <select id="card-type" formControlName="cardType" class="cf-select">
+                    <option value="credito">Crédito</option>
+                    <option value="debito">Débito</option>
+                    <option value="voucher">Voucher</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="card-last4" class="text-sm font-semibold" style="color: var(--text-strong);">
+                  Últimos 4 dígitos <span aria-hidden="true">*</span>
+                </label>
+                <input
+                  id="card-last4"
+                  type="text"
+                  inputmode="numeric"
+                  maxlength="4"
+                  autocomplete="off"
+                  formControlName="last4"
+                  class="cf-input tabular"
+                  placeholder="1234"
+                />
+              </div>
+
+              <div class="mt-2 flex flex-wrap gap-3">
+                <button id="card-next-btn" type="button" class="btn btn-primary" (click)="goToBackStep()">
+                  Próximo
+                </button>
+                <a routerLink="/buckets" class="btn">Cancelar</a>
+              </div>
+            } @else {
+              <h2 class="text-lg font-bold" style="color: var(--text-strong);">Passo 2 de 2 — Verso e validade</h2>
+
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div class="flex flex-col gap-1.5">
+                  <label for="card-expiry" class="text-sm font-semibold" style="color: var(--text-strong);">
+                    Validade (MM/AA) <span aria-hidden="true">*</span>
+                  </label>
+                  <input
+                    #expiryInput
+                    id="card-expiry"
+                    type="text"
+                    maxlength="5"
+                    autocomplete="off"
+                    formControlName="expiry"
+                    class="cf-input tabular"
+                    placeholder="08/29"
+                  />
+                </div>
+
+                <div class="flex flex-col gap-1.5">
+                  <label for="bucket-balance" class="text-sm font-semibold" style="color: var(--text-strong);">
+                    Saldo atual (R$)
+                  </label>
+                  <input id="bucket-balance" type="number" step="0.01" formControlName="balance" class="cf-input tabular" />
+                </div>
+              </div>
+
+              <div class="mt-2 flex flex-wrap gap-3">
+                <button type="button" class="btn" (click)="goToFrontStep()">Voltar</button>
+                <button id="bucket-save-btn" type="submit" class="btn btn-primary">Salvar bucket</button>
+              </div>
+            }
+          } @else {
+            <h2 class="text-lg font-bold" style="color: var(--text-strong);">Bucket em Dinheiro (sem verso)</h2>
+
+            <div class="flex flex-col gap-1.5">
+              <label for="bucket-nickname" class="text-sm font-semibold" style="color: var(--text-strong);">
+                Apelido <span aria-hidden="true">*</span>
+              </label>
+              <input id="bucket-nickname" type="text" formControlName="nickname" class="cf-input" />
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div class="flex flex-col gap-1.5">
+                <label for="bucket-balance" class="text-sm font-semibold" style="color: var(--text-strong);">
+                  Saldo atual (R$)
+                </label>
+                <input id="bucket-balance" type="number" step="0.01" formControlName="balance" class="cf-input tabular" />
+              </div>
+
+              <div class="flex flex-col gap-1.5">
+                <label for="bucket-goal" class="text-sm font-semibold" style="color: var(--text-strong);">
+                  Meta (R$, opcional)
+                </label>
+                <input id="bucket-goal" type="number" step="0.01" formControlName="goal" class="cf-input tabular" />
+              </div>
+            </div>
+
+            <div class="mt-2 flex flex-wrap gap-3">
+              <button id="bucket-save-btn" type="submit" class="btn btn-primary">Salvar bucket</button>
+              <a routerLink="/buckets" class="btn">Cancelar</a>
+            </div>
+          }
+        </form>
+      </section>
+    </div>
+  }
+</div>

@@ -1,0 +1,157 @@
+<div class="flex flex-col gap-5">
+  <section class="island flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2">
+        <a routerLink="/" class="text-sm font-semibold underline" style="color: var(--primary);">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-sm font-semibold" style="color: var(--text-muted);">Transações</span>
+      </div>
+      <h1 class="text-2xl font-bold" style="color: var(--text-strong);">Transações</h1>
+      <p class="text-sm" style="color: var(--text-muted);">
+        Rolagem infinita com botão acessível "Carregar mais" e categorização inline.
+      </p>
+    </div>
+
+    <a routerLink="/transactions/new" class="btn btn-primary">Nova transação</a>
+  </section>
+
+  <section class="island flex flex-col gap-4" aria-labelledby="tx-list-title">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="tx-list-title" class="text-lg font-bold" style="color: var(--text-strong);">
+        Movimentações ({{ visibleTransactions().length }} de {{ filteredTransactions().length }})
+      </h2>
+
+      <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar movimentações">
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="filter() === 'all'"
+          [attr.aria-pressed]="filter() === 'all'"
+          (click)="setFilter('all')"
+        >
+          Todas
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="filter() === 'uncategorized'"
+          [attr.aria-pressed]="filter() === 'uncategorized'"
+          (click)="setFilter('uncategorized')"
+        >
+          Sem categoria
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="filter() === 'bucket-reserva'"
+          [attr.aria-pressed]="filter() === 'bucket-reserva'"
+          (click)="setFilter('bucket-reserva')"
+        >
+          Bucket Reserva
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="filter() === 'income'"
+          [attr.aria-pressed]="filter() === 'income'"
+          (click)="setFilter('income')"
+        >
+          Entradas
+        </button>
+        <button
+          type="button"
+          class="btn"
+          [class.btn-primary]="filter() === 'expense'"
+          [attr.aria-pressed]="filter() === 'expense'"
+          (click)="setFilter('expense')"
+        >
+          Saídas
+        </button>
+      </div>
+    </div>
+
+    <div class="sr-only" aria-live="polite" aria-atomic="true">{{ loadAnnouncement() }}</div>
+
+    @if (visibleTransactions().length === 0) {
+      <div class="flex flex-col items-center gap-3 rounded-xl p-8 text-center" style="background: var(--surface-muted);">
+        <p class="font-bold" style="color: var(--text-strong);">Nenhuma transação encontrada neste filtro.</p>
+        <a routerLink="/transactions/new" class="btn btn-primary">Registrar transação</a>
+      </div>
+    } @else {
+      <ul class="flex flex-col gap-3 p-0 m-0 list-none">
+        @for (tx of visibleTransactions(); track tx.id) {
+          <li
+            class="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-4"
+            style="border-color: var(--border); background: var(--surface);"
+          >
+            <div class="flex flex-col gap-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <strong style="color: var(--text-strong);">{{ tx.description }}</strong>
+                <span class="badge badge-primary">{{ bucketLabel(tx.bucketId) }}</span>
+                @if (tx.categoryId === null) {
+                  <span class="badge badge-warning">Sem categoria</span>
+                }
+              </div>
+              <span class="text-xs" style="color: var(--text-muted);">
+                Data: {{ tx.doneAt }} · Operação no bucket:
+                {{ tx.operation === 'add' ? 'Adicionar' : tx.operation === 'remove' ? 'Remover' : 'Definir (sobrescrever)' }}
+              </span>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-3">
+              <span
+                class="tabular text-base font-bold"
+                [style.color]="tx.direction === 'income' ? 'var(--secondary)' : 'var(--accent-warm)'"
+              >
+                {{ tx.direction === 'income' ? '+' : '-' }}
+                {{ tx.amount | currency: 'BRL' : 'symbol' : '1.2-2' }}
+              </span>
+
+              <label class="sr-only" [attr.for]="'tx-cat-' + tx.id">Categoria de {{ tx.description }}</label>
+              <select
+                [id]="'tx-cat-' + tx.id"
+                class="cf-select w-auto min-w-[9.5rem]"
+                [value]="tx.categoryId ?? ''"
+                (change)="onCategoryChange(tx.id, $event)"
+              >
+                <option value="">Sem categoria</option>
+                @for (cat of store.categories(); track cat.id) {
+                  <option [value]="cat.id">{{ cat.name }}</option>
+                }
+              </select>
+
+              <button type="button" class="btn btn-danger" (click)="openDeleteConfirm(tx)">Excluir</button>
+            </div>
+          </li>
+        }
+      </ul>
+
+      <div #scrollSentinel class="h-1 w-full" aria-hidden="true"></div>
+
+      @if (hasMore()) {
+        <div class="flex justify-center pt-2">
+          <button id="load-more-btn" type="button" class="btn" (click)="loadMore()">
+            Carregar mais
+          </button>
+        </div>
+      }
+    }
+  </section>
+</div>
+
+<dialog
+  #deleteDialog
+  aria-labelledby="tx-delete-title"
+  aria-describedby="tx-delete-desc"
+  class="rounded-2xl p-6"
+  style="background: var(--surface-elevated); color: var(--text); border: 1.5px solid var(--border-strong); max-width: 26rem;"
+>
+  <h2 id="tx-delete-title" class="text-lg font-bold" style="color: var(--text-strong);">Confirmar exclusão</h2>
+  <p id="tx-delete-desc" class="mt-2 text-sm" style="color: var(--text-muted);">
+    Remover "{{ pendingDelete()?.description }}"? Você poderá desfazer logo em seguida no aviso.
+  </p>
+  <div class="mt-5 flex justify-end gap-2">
+    <button type="button" class="btn" (click)="cancelDelete()">Cancelar</button>
+    <button type="button" class="btn btn-danger" (click)="confirmDelete()">Excluir</button>
+  </div>
+</dialog>

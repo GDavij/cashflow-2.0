@@ -1,34 +1,37 @@
-import { Component } from '@angular/core';
-import { ButtonComponent } from '../../components/button/button.component';
+import { Component, computed, inject } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { DividerComponent } from "../../components/divider/divider.component";
+import { CashflowStoreService } from '../../state/cashflow-store.service';
 
 @Component({
   selector: 'app-dashboard',
-  imports: [ButtonComponent, RouterLink, DividerComponent],
+  imports: [RouterLink, CurrencyPipe],
   templateUrl: './dashboard.component.html',
-  styleUrl: './dashboard.component.scss'
+  styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent {
-  readonly features: Feature[] = [
-    {
-      name: 'Financial Boundaries',
-      description: 'Manage your financial boundaries',
-      route: '/categories',
-      callToAction: 'Budget Smarter'
-    },
-    {
-      name: 'Financial Distribution',
-      description: 'Distribute your funds',
-      route: '/bank-accounts',
-      callToAction: ' Track your Money Distribution'
-    }
-];
-}
+  readonly store = inject(CashflowStoreService);
 
-type Feature = {
-  name: string;
-  description: string;
-  route: string;
-  callToAction: string;
+  readonly nextStep = computed(() => {
+    const uncategorized = this.store.uncategorizedCount();
+    if (uncategorized > 0) {
+      return {
+        badge: 'Próximo passo ideal',
+        title: `Você tem ${uncategorized} movimentação(ões) sem categoria`,
+        description:
+          'Categorize suas transações para manter seus limites e o progresso dos buckets sempre em dia.',
+        ctaLabel: 'Ir para Transações',
+        route: '/transactions',
+      };
+    }
+
+    return {
+      badge: 'Fluxo em dia',
+      title: 'Tudo categorizado — registre um novo movimento ou confira seus buckets',
+      description:
+        'Cada transação atualiza seu bucket (Adicionar, Remover ou Definir) e recalcula suas metas.',
+      ctaLabel: 'Nova transação',
+      route: '/transactions/new',
+    };
+  });
 }

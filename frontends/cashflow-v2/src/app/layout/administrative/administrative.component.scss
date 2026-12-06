@@ -1,0 +1,24 @@
+.nav-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid transparent;
+  color: var(--text);
+  font-weight: 600;
+  font-size: 0.925rem;
+  text-decoration: none;
+  transition: background-color var(--duration-fast) var(--ease-calm),
+              border-color var(--duration-fast) var(--ease-calm);
+}
+
+.nav-pill:hover {
+  background: var(--surface-muted);
+}
+
+.nav-pill.is-active {
+  background: var(--primary-surface);
+  color: var(--primary-strong);
+  border-color: var(--primary);
+}

@@ -1,23 +1,20 @@
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AdministrativeComponent } from './administrative.component';
 
 describe('AdministrativeComponent', () => {
-  let component: AdministrativeComponent;
-  let fixture: ComponentFixture<AdministrativeComponent>;
-
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [AdministrativeComponent]
-    })
-    .compileComponents();
-
-    fixture = TestBed.createComponent(AdministrativeComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
+      imports: [AdministrativeComponent],
+      providers: [provideRouter([])],
+    }).compileComponents();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('should render navigation links and theme toggle', () => {
+    const fixture = TestBed.createComponent(AdministrativeComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Cashflow 2.0');
+    expect(el.querySelector('#theme-toggle')).toBeTruthy();
   });
 });
