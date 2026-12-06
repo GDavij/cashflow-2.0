@@ -2,6 +2,10 @@ import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 test.describe('MEM-204 Cashflow 2.0 Canonical Flows & WCAG 2.2 AA', () => {
+  test.beforeEach(async ({ request }) => {
+    await request.post('/api/e2e/reset');
+  });
+
   test('Fluxo 1: Dashboard -> Categorias -> Criar -> Salvar -> Categorias', async ({ page }) => {
     await page.goto('/');
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();

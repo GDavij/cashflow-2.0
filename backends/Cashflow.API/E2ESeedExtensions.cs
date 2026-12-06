@@ -45,6 +45,29 @@ public static class E2ESeedExtensions
             END
             """);
 
+        await SeedInitialDataAsync(db);
+
+        app.MapPost("/api/e2e/reset", async (ICashflowDbContext resetDb) =>
+        {
+            if (resetDb is DbContext resetEf)
+            {
+                await resetEf.Database.ExecuteSqlRawAsync("""
+                    DELETE FROM Transactions;
+                    DELETE FROM Categories;
+                    DELETE FROM Buckets;
+                    DBCC CHECKIDENT ('Transactions', RESEED, 0);
+                    DBCC CHECKIDENT ('Categories', RESEED, 0);
+                    DBCC CHECKIDENT ('Buckets', RESEED, 0);
+                    """);
+            }
+
+            await SeedInitialDataAsync(resetDb);
+            return Results.NoContent();
+        });
+    }
+
+    private static async Task SeedInitialDataAsync(ICashflowDbContext db)
+    {
         if (await db.Buckets.AnyAsync())
         {
             return;
