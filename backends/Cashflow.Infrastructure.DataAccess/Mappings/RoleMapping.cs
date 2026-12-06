@@ -11,7 +11,7 @@ internal class RoleMapping : ValueObjectMapping<Role, short>
         base.Configure(builder);
 
         builder.Property(r => r.Name)
-               .HasColumnName("Role")
+               .HasColumnName("Name")
                .IsRequired();
     }
 }
