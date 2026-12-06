@@ -1,0 +1,50 @@
+<div class="flex flex-col gap-5">
+  <section class="island flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2">
+        <a routerLink="/" class="text-sm font-semibold underline" style="color: var(--primary);">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-sm font-semibold" style="color: var(--text-muted);">Buckets</span>
+      </div>
+      <h1 class="text-2xl font-bold" style="color: var(--text-strong);">Buckets (Cartão &amp; Dinheiro)</h1>
+      <p class="text-sm" style="color: var(--text-muted);">
+        Selecione um bucket para editar detalhes. Cartões guardam apenas apelido, bandeira, últimos 4 dígitos, validade e tipo.
+      </p>
+    </div>
+  </section>
+
+  <section class="grid grid-cols-1 gap-4 md:grid-cols-3" aria-label="Lista de buckets">
+    @for (bucket of store.buckets(); track bucket.id) {
+      <article class="island flex flex-col justify-between gap-4">
+        <div class="flex flex-col gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="badge" [class.badge-primary]="bucket.kind === 'card'" [class.badge-secondary]="bucket.kind === 'cash'">
+              {{ bucket.kind === 'card' ? 'Cartão · ' + bucket.cardType : 'Dinheiro' }}
+            </span>
+            <span class="text-xs font-semibold" style="color: var(--text-muted);">
+              {{ bucket.active ? 'Ativo' : 'Inativo' }}
+            </span>
+          </div>
+
+          <h2 class="text-lg font-bold" style="color: var(--text-strong);">{{ bucket.nickname }}</h2>
+
+          <p class="tabular text-2xl font-bold" style="color: var(--text-strong);">
+            {{ bucket.balance | currency: 'BRL' : 'symbol' : '1.2-2' }}
+          </p>
+
+          @if (bucket.kind === 'card') {
+            <p class="text-sm tabular" style="color: var(--text-muted);">
+              {{ bucket.brand }} •••• {{ bucket.last4 }} · Validade {{ bucket.expiry }}
+            </p>
+          } @else if (bucket.goal) {
+            <p class="text-sm tabular" style="color: var(--text-muted);">
+              Meta: {{ bucket.goal | currency: 'BRL' : 'symbol' : '1.2-2' }}
+            </p>
+          }
+        </div>
+
+        <a [routerLink]="['/buckets', bucket.id]" class="btn btn-primary">Selecionar bucket</a>
+      </article>
+    }
+  </section>
+</div>

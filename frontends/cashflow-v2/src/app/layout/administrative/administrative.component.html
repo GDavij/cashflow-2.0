@@ -1,5 +1,64 @@
-<header class="w-full h-24 bg-white-0 border-b-primary-active border-b-2 shadow-md fixed top-0 left-0 z-20"></header>
+<a class="skip-link" href="#main-content">Pular para o conteúdo principal</a>
 
-<main class="flex justify-center w-full mt-32">
-  <router-outlet />
-</main>
+<div class="mx-auto flex w-full max-w-[72rem] flex-col gap-5 px-4 py-5 sm:px-6">
+  <header class="island flex flex-wrap items-center justify-between gap-4" aria-label="Navegação principal">
+    <div class="flex flex-wrap items-center gap-3">
+      <a routerLink="/" class="text-xl font-bold tracking-tight no-underline" style="color: var(--text-strong);">
+        Cashflow 2.0
+      </a>
+      <span class="badge badge-primary">Café Latte &amp; Ilhas</span>
+      <span class="badge badge-warm">Fixtures de exemplo</span>
+    </div>
+
+    <nav class="flex flex-wrap items-center gap-2" aria-label="Seções do aplicativo">
+      <a
+        routerLink="/"
+        routerLinkActive="is-active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        class="nav-pill"
+      >
+        Dashboard
+      </a>
+      <a routerLink="/categories" routerLinkActive="is-active" class="nav-pill">Categorias</a>
+      <a routerLink="/transactions" routerLinkActive="is-active" class="nav-pill">Transações</a>
+      <a routerLink="/buckets" routerLinkActive="is-active" class="nav-pill">Buckets</a>
+    </nav>
+
+    <button
+      id="theme-toggle"
+      type="button"
+      class="btn"
+      [attr.aria-pressed]="store.theme() === 'dark'"
+      (click)="store.toggleTheme()"
+    >
+      {{ store.theme() === 'dark' ? 'Tema claro' : 'Tema escuro' }}
+    </button>
+  </header>
+
+  <main id="main-content" tabindex="-1" class="flex flex-col gap-5 pb-24">
+    <router-outlet />
+  </main>
+</div>
+
+<div class="fixed bottom-4 right-4 left-4 z-50 mx-auto max-w-md pointer-events-none" aria-live="polite" aria-atomic="true">
+  @if (store.toast(); as toast) {
+    <div
+      id="toast"
+      role="status"
+      class="pointer-events-auto flex items-center justify-between gap-3 rounded-xl px-4 py-3"
+      style="background: var(--surface-elevated); border: 1.5px solid var(--primary); box-shadow: var(--shadow-floating);"
+    >
+      <span id="toast-msg" class="text-sm font-medium" style="color: var(--text-strong);">{{ toast.message }}</span>
+      <div class="flex items-center gap-2">
+        @if (toast.canUndo) {
+          <button id="toast-undo" type="button" class="btn btn-primary" (click)="store.undoLast()">
+            Desfazer
+          </button>
+        }
+        <button type="button" class="btn" aria-label="Fechar aviso" (click)="store.dismissToast()">
+          Fechar
+        </button>
+      </div>
+    </div>
+  }
+</div>

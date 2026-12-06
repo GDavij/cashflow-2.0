@@ -1,0 +1,144 @@
+<div class="flex flex-col gap-5">
+  <section class="island flex flex-wrap items-center justify-between gap-4">
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center gap-2">
+        <a routerLink="/" class="text-sm font-semibold underline" style="color: var(--primary);">Dashboard</a>
+        <span aria-hidden="true">/</span>
+        <a routerLink="/transactions" class="text-sm font-semibold underline" style="color: var(--primary);">Transações</a>
+        <span aria-hidden="true">/</span>
+        <span class="text-sm font-semibold" style="color: var(--text-muted);">Nova</span>
+      </div>
+      <h1 class="text-2xl font-bold" style="color: var(--text-strong);">Nova transação</h1>
+      <p class="text-sm" style="color: var(--text-muted);">
+        Escolha o bucket, defina o valor e a operação sobre o saldo (Adicionar, Remover ou Definir).
+      </p>
+    </div>
+
+    <a routerLink="/transactions" class="btn">Voltar para Transações</a>
+  </section>
+
+  <section class="island max-w-2xl">
+    @if (errorMessage()) {
+      <div role="alert" class="mb-4 rounded-xl px-4 py-3 text-sm font-semibold" style="background: var(--danger-surface); color: var(--danger); border: 1px solid var(--danger);">
+        {{ errorMessage() }}
+      </div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="onSubmit()" class="flex flex-col gap-5" novalidate>
+      <div class="flex flex-col gap-1.5">
+        <label for="tx-bucket" class="text-sm font-semibold" style="color: var(--text-strong);">
+          Bucket <span aria-hidden="true">*</span>
+        </label>
+        <select id="tx-bucket" formControlName="bucketId" class="cf-select">
+          @for (bucket of store.buckets(); track bucket.id) {
+            <option [ngValue]="bucket.id">
+              {{ bucket.nickname }}
+              {{ bucket.kind === 'card' ? '· Cartão (' + bucket.cardType + ' •••• ' + bucket.last4 + ')' : '· Dinheiro' }}
+              — Saldo: {{ bucket.balance | currency: 'BRL' : 'symbol' : '1.2-2' }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <fieldset class="rounded-xl border p-4" style="border-color: var(--border);">
+        <legend class="px-2 text-sm font-bold" style="color: var(--text-strong);">
+          Operação no saldo do bucket
+        </legend>
+        <div class="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label class="flex cursor-pointer items-start gap-2 rounded-lg border p-3" style="border-color: var(--border);">
+            <input type="radio" formControlName="operation" value="add" class="mt-1" />
+            <span class="flex flex-col text-sm">
+              <strong style="color: var(--text-strong);">Adicionar</strong>
+              <span style="color: var(--text-muted);">Soma ao saldo do bucket</span>
+            </span>
+          </label>
+
+          <label class="flex cursor-pointer items-start gap-2 rounded-lg border p-3" style="border-color: var(--border);">
+            <input type="radio" formControlName="operation" value="remove" class="mt-1" />
+            <span class="flex flex-col text-sm">
+              <strong style="color: var(--text-strong);">Remover</strong>
+              <span style="color: var(--text-muted);">Subtrai do saldo do bucket</span>
+            </span>
+          </label>
+
+          <label class="flex cursor-pointer items-start gap-2 rounded-lg border p-3" style="border-color: var(--border);">
+            <input type="radio" formControlName="operation" value="set" class="mt-1" />
+            <span class="flex flex-col text-sm">
+              <strong style="color: var(--text-strong);">Definir</strong>
+              <span style="color: var(--text-muted);">Sobrescreve o valor atual do bucket</span>
+            </span>
+          </label>
+        </div>
+
+        @if (selectedBucket(); as bucket) {
+          <p class="mt-3 text-sm tabular" style="color: var(--text-muted);">
+            Saldo atual em <strong>{{ bucket.nickname }}</strong>:
+            {{ bucket.balance | currency: 'BRL' : 'symbol' : '1.2-2' }} →
+            Novo saldo previsto:
+            <strong style="color: var(--secondary);">{{ projectedBalance() | currency: 'BRL' : 'symbol' : '1.2-2' }}</strong>
+          </p>
+        }
+      </fieldset>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <label for="tx-amount" class="text-sm font-semibold" style="color: var(--text-strong);">
+            Valor (R$) <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="tx-amount"
+            type="number"
+            step="0.01"
+            min="0.01"
+            formControlName="amount"
+            class="cf-input tabular"
+            [attr.aria-invalid]="form.controls.amount.touched && form.controls.amount.invalid"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="tx-direction" class="text-sm font-semibold" style="color: var(--text-strong);">
+            Tipo de movimento
+          </label>
+          <select id="tx-direction" formControlName="direction" class="cf-select">
+            <option value="expense">Saída</option>
+            <option value="income">Entrada</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <label for="tx-desc" class="text-sm font-semibold" style="color: var(--text-strong);">
+            Descrição <span aria-hidden="true">*</span>
+          </label>
+          <input
+            id="tx-desc"
+            type="text"
+            formControlName="description"
+            class="cf-input"
+            placeholder="Ex.: Supermercado, Reserva mensal..."
+            [attr.aria-invalid]="form.controls.description.touched && form.controls.description.invalid"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="tx-category" class="text-sm font-semibold" style="color: var(--text-strong);">
+            Categoria (opcional)
+          </label>
+          <select id="tx-category" formControlName="categoryId" class="cf-select">
+            <option [ngValue]="null">Sem categoria</option>
+            @for (cat of store.categories(); track cat.id) {
+              <option [ngValue]="cat.id">{{ cat.name }}</option>
+            }
+          </select>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-3">
+        <button type="submit" class="btn btn-primary">Salvar transação</button>
+        <a routerLink="/transactions" class="btn">Cancelar</a>
+      </div>
+    </form>
+  </section>
+</div>
