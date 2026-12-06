@@ -66,7 +66,7 @@ resource "azurerm_sql_server" "sql_server" {
   location                     = azurerm_resource_group.rg.location
   version                      = "12.0"
   administrator_login          = "adminuser"
-  administrator_login_password = "H@Sh1CoR3!"
+  administrator_login_password = var.sql_admin_password
 }
 
 resource "azurerm_sql_database" "sql_database" {

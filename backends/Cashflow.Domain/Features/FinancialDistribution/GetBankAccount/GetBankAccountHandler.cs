@@ -23,11 +23,11 @@ public class GetBankAccountHandler
     public record Response
     {
         public long Id { get; init; }
-        public AccountTypeDto Type { get; init; }
+        public AccountTypeDto Type { get; init; } = null!;
         public decimal CurrentValue { get; init; }
-        public string Name { get; init; }
+        public string Name { get; init; } = string.Empty;
         public long TotalTransactionsRegistered { get; init; }
-        public List<TransactionDto> LastTransactions { get; init; }
+        public List<TransactionDto> LastTransactions { get; init; } = new();
         public bool Active { get; init; }
     };
 

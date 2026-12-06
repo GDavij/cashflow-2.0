@@ -7,9 +7,9 @@ namespace Cashflow.Domain.Entities;
 public class BankAccount : OwnableEntity<BankAccount>
 {
     public short AccountTypeId { get; init; }
-    public AccountType AccountType { get; init; }
+    public AccountType AccountType { get; init; } = null!;
     public decimal CurrentValue { get; private set; }
-    public string Name { get; private set; }
+    public string Name { get; private set; } = string.Empty;
 
     public ICollection<Transaction> Transactions { get; init; } = new List<Transaction>();
 

@@ -9,7 +9,7 @@ public class Category : OwnableEntity<Category>
 {
     public double? MaximumBudgetInvestment { get; private set; }
     public decimal? MaximumMoneyInvestment { get; private set; }
-    public string Name { get; private set; }
+    public string Name { get; private set; } = string.Empty;
 
     public ICollection<Transaction> Transactions { get; init; } = new List<Transaction>();
 
