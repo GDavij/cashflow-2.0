@@ -13,7 +13,7 @@ namespace Cashflow.Integration.Tests;
 public sealed class SqlServerApiFixture : IAsyncLifetime
 {
     private const string SqlServer2022Image =
-        "mcr.microsoft.com/mssql/server:2022-latest@sha256:ea23d20f3e6130217a2e6228930dab47d061774b116d9ddda4a524d6b6085df1";
+        "mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04@sha256:45a1a9d13ca5574cf8e0fe4ae73ab77248b66d9c3132ac9658fb6c16dd72a8af";
 
     private readonly MsSqlContainer _container = new MsSqlBuilder(SqlServer2022Image).Build();
     private WebApplicationFactory<Program>? _factory;

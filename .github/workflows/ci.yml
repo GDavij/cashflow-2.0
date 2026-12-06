@@ -68,7 +68,7 @@ jobs:
     needs: [frontend-build-test, backend-unit]
     services:
       mssql:
-        image: mcr.microsoft.com/mssql/server:2022-latest@sha256:ea23d20f3e6130217a2e6228930dab47d061774b116d9ddda4a524d6b6085df1
+        image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04@sha256:45a1a9d13ca5574cf8e0fe4ae73ab77248b66d9c3132ac9658fb6c16dd72a8af
         env:
           ACCEPT_EULA: "Y"
           MSSQL_SA_PASSWORD: "Cashflow_E2E_Strong_Password_2026!"
@@ -132,6 +132,7 @@ jobs:
 
       - name: Stop Cashflow.API
         if: always()
+        working-directory: .
         run: |
           if [ -n "${API_PID:-}" ]; then
             kill "$API_PID" || true
@@ -213,6 +214,7 @@ jobs:
         run: |
           dotnet test backends/Cashflow.Integration.Tests/Cashflow.Integration.Tests.csproj \
             --no-build \
+            --logger "console;verbosity=detailed" \
             --collect:"XPlat Code Coverage" \
             --results-directory backends/TestResults/integration
 

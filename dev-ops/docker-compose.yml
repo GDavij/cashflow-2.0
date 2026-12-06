@@ -1,6 +1,6 @@
 services:
   az-sql-db:
-    image: mcr.microsoft.com/mssql/server:2022-latest@sha256:ea23d20f3e6130217a2e6228930dab47d061774b116d9ddda4a524d6b6085df1
+    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04@sha256:45a1a9d13ca5574cf8e0fe4ae73ab77248b66d9c3132ac9658fb6c16dd72a8af
     container_name: sql-server-cashflow-db
     environment:
       ACCEPT_EULA: "Y"
