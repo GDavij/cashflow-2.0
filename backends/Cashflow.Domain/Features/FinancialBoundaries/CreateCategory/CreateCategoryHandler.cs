@@ -20,7 +20,7 @@ public class CreateCategoryHandler
         _authenticatedUser = authenticatedUser;
     }
 
-    public record Request(string Name, double? MaximumBudgetInvestment, decimal? MaximumMoneyInvestment);
+    public record Request(string Name, double? MaximumBudgetInvestment, decimal? MaximumMoneyInvestment, long? BucketId = null, bool Active = true);
     public record Response(long Id);
 
     public async Task<Response> HandleAsync(Request request)
@@ -53,6 +53,16 @@ public class CreateCategoryHandler
         {
             _logger.LogInformation("Setting maximum money investment for category to {0}.", request.MaximumMoneyInvestment);
             category.UseMaximumMoneyInvestmentOf(request.MaximumMoneyInvestment.Value);
+        }
+
+        if (request.BucketId.HasValue)
+        {
+            category.AssignToBucket(request.BucketId);
+        }
+
+        if (!request.Active)
+        {
+            category.Deactivate();
         }
 
         _dbContext.Categories.Add(category);

@@ -1,9 +1,9 @@
 services:
-  az-sql-db: 
-    image: mcr.microsoft.com/azure-sql-edge:latest
-    container_name: azure-sql-cashflow-db
+  az-sql-db:
+    image: mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04@sha256:45a1a9d13ca5574cf8e0fe4ae73ab77248b66d9c3132ac9658fb6c16dd72a8af
+    container_name: sql-server-cashflow-db
     environment:
-      ACCEPT_EULA: 1
-      MSSQL_SA_PASSWORD: 's@cur3P9asbasw'
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "${MSSQL_SA_PASSWORD:?MSSQL_SA_PASSWORD must be set}"
     ports:
-      - 1433:1433
+      - "1433:1433"

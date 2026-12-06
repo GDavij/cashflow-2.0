@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { CashflowStoreService } from '../../../../state/cashflow-store.service';
+import {
+  TEST_BUCKETS,
+  TEST_CATEGORIES,
+  buildTestTransactions,
+} from '../../../../testing/cashflow-fixtures';
 import { CategoriesComponent } from './categories.component';
 
 describe('CategoriesComponent', () => {
@@ -8,6 +14,11 @@ describe('CategoriesComponent', () => {
       imports: [CategoriesComponent],
       providers: [provideRouter([])],
     }).compileComponents();
+    TestBed.inject(CashflowStoreService).seedFixtures(
+      TEST_CATEGORIES,
+      TEST_BUCKETS,
+      buildTestTransactions(),
+    );
   });
 
   it('should list seeded categories', () => {

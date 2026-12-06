@@ -1,4 +1,7 @@
-import { Injectable, computed, signal } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { forkJoin } from 'rxjs';
+import { environment } from '../../environments/environment';
 
 export type BoundaryType = 'none' | 'money' | 'percentage';
 export type BucketKind = 'card' | 'cash';
@@ -87,88 +90,53 @@ interface SnapshotState {
   transactions: TransactionItem[];
 }
 
-const INITIAL_CATEGORIES: CategoryItem[] = [
-  { id: 1, name: 'Renda', boundaryType: 'none', boundaryValue: null, bucketName: null, active: true },
-  { id: 2, name: 'Moradia', boundaryType: 'money', boundaryValue: 2200, bucketName: null, active: true },
-  { id: 3, name: 'Alimentação', boundaryType: 'percentage', boundaryValue: 20, bucketName: null, active: true },
-  { id: 4, name: 'Reserva calma', boundaryType: 'money', boundaryValue: 5000, bucketName: 'Reserva calma', active: true },
-];
+interface ApiCategory {
+  id: number;
+  name: string;
+  active: boolean;
+  boundaryType?: BoundaryType;
+  boundaryValue?: number | null;
+  bucketName?: string | null;
+}
 
-const INITIAL_BUCKETS: BucketItem[] = [
-  {
-    id: 1,
-    kind: 'card',
-    nickname: 'Cartão Café Principal',
-    balance: 2450,
-    goal: null,
-    active: true,
-    brand: 'Mastercard',
-    last4: '4821',
-    expiry: '08/29',
-    cardType: 'credito',
-  },
-  {
-    id: 2,
-    kind: 'card',
-    nickname: 'Cartão Alimentação',
-    balance: 920,
-    goal: null,
-    active: true,
-    brand: 'Elo',
-    last4: '1094',
-    expiry: '11/28',
-    cardType: 'voucher',
-  },
-  {
-    id: 3,
-    kind: 'cash',
-    nickname: 'Dinheiro & Reserva calma',
-    balance: 3200,
-    goal: 5000,
-    active: true,
-    brand: null,
-    last4: null,
-    expiry: null,
-    cardType: null,
-  },
-];
+interface ApiPaginatedTransactions {
+  items: TransactionItem[];
+  totalCount: number;
+  page: number;
+  pageSize: number;
+  hasNextPage: boolean;
+}
 
-function buildInitialTransactions(): TransactionItem[] {
-  const base: TransactionItem[] = [
-    { id: 1, description: 'Salário mensal (exemplo)', amount: 5800, direction: 'income', bucketId: 3, operation: 'add', categoryId: 1, doneAt: '2026-12-06' },
-    { id: 2, description: 'Aluguel apartamento (exemplo)', amount: 1850, direction: 'expense', bucketId: 1, operation: 'remove', categoryId: 2, doneAt: '2026-12-05' },
-    { id: 3, description: 'Aporte Reserva calma (exemplo)', amount: 1200, direction: 'income', bucketId: 3, operation: 'add', categoryId: 4, doneAt: '2026-12-04' },
-    { id: 4, description: 'Feira orgânica (exemplo)', amount: 240, direction: 'expense', bucketId: 2, operation: 'remove', categoryId: null, doneAt: '2026-12-03' },
-  ];
-
-  for (let i = 5; i <= 28; i++) {
-    base.push({
-      id: i,
-      description: `Movimento de demonstração #${i}`,
-      amount: 45 + (i % 5) * 25,
-      direction: i % 4 === 0 ? 'income' : 'expense',
-      bucketId: (i % 3) + 1,
-      operation: i % 4 === 0 ? 'add' : 'remove',
-      categoryId: i % 6 === 0 ? null : ((i % 4) + 1),
-      doneAt: `2026-11-${String(Math.max(1, 30 - i)).padStart(2, '0')}`,
-    });
-  }
-  return base;
+interface ApiCreateTransactionResponse {
+  transaction: TransactionItem;
+  updatedBucketBalance: number;
 }
 
 const FORBIDDEN_CARD_FIELDS = ['cardNumber', 'pan', 'fullNumber', 'cvv', 'cvc', 'securityCode'];
 
 @Injectable({ providedIn: 'root' })
 export class CashflowStoreService {
-  readonly categories = signal<CategoryItem[]>(INITIAL_CATEGORIES);
-  readonly buckets = signal<BucketItem[]>(INITIAL_BUCKETS);
-  readonly transactions = signal<TransactionItem[]>(buildInitialTransactions());
+  private readonly http = inject(HttpClient, { optional: true });
+  private readonly apiPath = environment.apiPath;
+
+  readonly categories = signal<CategoryItem[]>([]);
+  readonly buckets = signal<BucketItem[]>([]);
+  readonly transactions = signal<TransactionItem[]>([]);
+  readonly totalTransactionsCount = signal<number>(0);
+  readonly currentTransactionPage = signal<number>(1);
+  readonly hasNextTransactionPage = signal<boolean>(false);
   readonly toast = signal<ToastState | null>(null);
   readonly theme = signal<'light' | 'dark'>(this.detectInitialTheme());
 
   private lastSnapshot: SnapshotState | null = null;
-  private nextCategoryId = 5;
-  private nextTransactionId = 29;
+  private nextCategoryId = 1;
+  private nextTransactionId = 1;
+
+  constructor() {
+    if (this.http) {
+      this.hydrateFromApi();
+    }
+  }
 
   readonly totalBalance = computed(() =>
     this.buckets().reduce((sum, bucket) => sum + (bucket.active ? bucket.balance : 0), 0),
@@ -194,6 +162,83 @@ export class CashflowStoreService {
     return Math.min(100, Math.max(0, Math.round((bucket.balance / bucket.goal) * 100)));
   });
 
+  /**
+   * Used only by unit tests to populate deterministic in-memory fixtures.
+   */
+  seedFixtures(
+    categories: CategoryItem[],
+    buckets: BucketItem[],
+    transactions: TransactionItem[],
+  ): void {
+    this.categories.set(categories.map((c) => ({ ...c })));
+    this.buckets.set(buckets.map((b) => ({ ...b })));
+    this.transactions.set(transactions.map((t) => ({ ...t })));
+    this.totalTransactionsCount.set(transactions.length);
+    this.hasNextTransactionPage.set(false);
+    this.nextCategoryId = Math.max(0, ...categories.map((c) => c.id)) + 1;
+    this.nextTransactionId = Math.max(0, ...transactions.map((t) => t.id)) + 1;
+  }
+
+  hydrateFromApi(): void {
+    if (!this.http) return;
+
+    forkJoin({
+      categories: this.http.get<ApiCategory[]>(`${this.apiPath}/categories`),
+      buckets: this.http.get<BucketItem[]>(`${this.apiPath}/buckets`),
+      transactions: this.http.get<ApiPaginatedTransactions>(`${this.apiPath}/transactions?page=1&pageSize=10`),
+    }).subscribe({
+      next: ({ categories, buckets, transactions }) => {
+        this.categories.set(
+          categories.map((c) => ({
+            id: c.id,
+            name: c.name,
+            boundaryType: c.boundaryType ?? 'none',
+            boundaryValue: c.boundaryValue ?? null,
+            bucketName: c.bucketName ?? null,
+            active: c.active,
+          })),
+        );
+        this.buckets.set(buckets);
+        this.transactions.set(
+          transactions.items.map((t) => ({
+            ...t,
+            doneAt: String(t.doneAt).slice(0, 10),
+          })),
+        );
+        this.totalTransactionsCount.set(transactions.totalCount);
+        this.currentTransactionPage.set(transactions.page);
+        this.hasNextTransactionPage.set(transactions.hasNextPage);
+        this.nextCategoryId = Math.max(0, ...categories.map((c) => c.id)) + 1;
+        this.nextTransactionId = Math.max(0, ...transactions.items.map((t) => t.id)) + 1;
+      },
+      error: () => {
+        // Keep current state in offline/test environments without a live backend.
+      },
+    });
+  }
+
+  loadMoreTransactions(): void {
+    if (!this.http || !this.hasNextTransactionPage()) return;
+    const nextPage = this.currentTransactionPage() + 1;
+    this.http
+      .get<ApiPaginatedTransactions>(`${this.apiPath}/transactions?page=${nextPage}&pageSize=10`)
+      .subscribe({
+        next: (res) => {
+          const existingIds = new Set(this.transactions().map((t) => t.id));
+          const merged = [
+            ...this.transactions(),
+            ...res.items
+              .filter((t) => !existingIds.has(t.id))
+              .map((t) => ({ ...t, doneAt: String(t.doneAt).slice(0, 10) })),
+          ];
+          this.transactions.set(merged);
+          this.totalTransactionsCount.set(res.totalCount);
+          this.currentTransactionPage.set(res.page);
+          this.hasNextTransactionPage.set(res.hasNextPage);
+        },
+      });
+  }
+
   toggleTheme(): void {
     const next = this.theme() === 'dark' ? 'light' : 'dark';
     this.theme.set(next);
@@ -209,6 +254,18 @@ export class CashflowStoreService {
       throw new Error('Nome da categoria deve ter pelo menos 2 caracteres.');
     }
 
+    const bucket = input.bucketName
+      ? this.buckets().find((b) => b.nickname === input.bucketName)
+      : undefined;
+
+    const payload = {
+      name: trimmed,
+      maximumBudgetInvestment: input.boundaryType === 'percentage' ? input.boundaryValue : null,
+      maximumMoneyInvestment: input.boundaryType === 'money' ? input.boundaryValue : null,
+      bucketId: bucket?.id ?? null,
+      active: input.active,
+    };
+
     if (input.id) {
       let updated!: CategoryItem;
       this.categories.update((items) =>
@@ -218,16 +275,28 @@ export class CashflowStoreService {
           return updated;
         }),
       );
+      this.http?.put(`${this.apiPath}/categories/${input.id}`, payload).subscribe({ error: () => {} });
       this.showToast(`Categoria "${updated.name}" atualizada.`, true);
       return updated;
     }
 
+    const tempId = this.nextCategoryId++;
     const created: CategoryItem = {
       ...input,
-      id: this.nextCategoryId++,
+      id: tempId,
       name: trimmed,
     };
     this.categories.update((items) => [created, ...items]);
+    this.http?.post<{ id: number }>(`${this.apiPath}/categories`, payload).subscribe({
+      next: (res) => {
+        if (res?.id && res.id !== tempId) {
+          this.categories.update((items) =>
+            items.map((c) => (c.id === tempId ? { ...c, id: res.id } : c)),
+          );
+        }
+      },
+      error: () => {},
+    });
     this.showToast(`Categoria "${created.name}" criada.`, true);
     return created;
   }
@@ -239,6 +308,7 @@ export class CashflowStoreService {
     this.transactions.update((items) =>
       items.map((tx) => (tx.categoryId === id ? { ...tx, categoryId: null } : tx)),
     );
+    this.http?.delete(`${this.apiPath}/categories/${id}`).subscribe({ error: () => {} });
     this.showToast(`Categoria "${target?.name ?? ''}" removida.`, true);
   }
 
@@ -257,8 +327,9 @@ export class CashflowStoreService {
       items.map((b) => (b.id === bucket.id ? { ...b, balance: newBalance } : b)),
     );
 
+    const tempId = this.nextTransactionId++;
     const created: TransactionItem = {
-      id: this.nextTransactionId++,
+      id: tempId,
       description: input.description.trim(),
       amount: input.amount,
       direction: input.direction,
@@ -268,6 +339,36 @@ export class CashflowStoreService {
       doneAt: new Date().toISOString().slice(0, 10),
     };
     this.transactions.update((items) => [created, ...items]);
+    this.totalTransactionsCount.update((c) => c + 1);
+
+    this.http
+      ?.post<ApiCreateTransactionResponse>(`${this.apiPath}/transactions`, {
+        bucketId: input.bucketId,
+        operation: input.operation,
+        amount: input.amount,
+        direction: input.direction,
+        description: created.description,
+        categoryId: input.categoryId,
+      })
+      .subscribe({
+        next: (res) => {
+          if (res?.transaction) {
+            this.transactions.update((items) =>
+              items.map((t) =>
+                t.id === tempId
+                  ? { ...res.transaction, doneAt: String(res.transaction.doneAt).slice(0, 10) }
+                  : t,
+              ),
+            );
+            this.buckets.update((items) =>
+              items.map((b) =>
+                b.id === input.bucketId ? { ...b, balance: res.updatedBucketBalance } : b,
+              ),
+            );
+          }
+        },
+        error: () => {},
+      });
 
     const opLabel =
       input.operation === 'add'
@@ -284,12 +385,17 @@ export class CashflowStoreService {
     this.transactions.update((items) =>
       items.map((tx) => (tx.id === txId ? { ...tx, categoryId } : tx)),
     );
+    this.http
+      ?.patch(`${this.apiPath}/transactions/${txId}/category`, { categoryId })
+      .subscribe({ error: () => {} });
     this.showToast('Categoria da transação atualizada.', true);
   }
 
   deleteTransaction(txId: number): void {
     this.captureSnapshot();
     this.transactions.update((items) => items.filter((tx) => tx.id !== txId));
+    this.totalTransactionsCount.update((c) => Math.max(0, c - 1));
+    this.http?.delete(`${this.apiPath}/transactions/${txId}`).subscribe({ error: () => {} });
     this.showToast('Transação removida.', true);
   }
 
@@ -333,6 +439,18 @@ export class CashflowStoreService {
         return updated;
       }),
     );
+
+    this.http
+      ?.put<BucketItem>(`${this.apiPath}/buckets/${input.id}`, {
+        nickname: updated.nickname,
+        goal: updated.goal,
+        active: updated.active,
+        brand: updated.brand,
+        last4: updated.last4,
+        expiry: updated.expiry,
+        cardType: updated.cardType,
+      })
+      .subscribe({ error: () => {} });
 
     this.showToast(`Bucket "${updated.nickname}" atualizado com segurança.`, true);
     return updated;

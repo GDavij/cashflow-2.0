@@ -22,9 +22,16 @@ internal class CategoryMapping : OwnableEntityMapping<Category>
                .HasColumnName("Name")
                .IsRequired();
 
+        builder.HasOne(c => c.Bucket)
+            .WithMany(b => b.Categories)
+            .HasForeignKey(c => c.BucketId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.SetNull);
+
         builder.HasMany(c => c.Transactions)
             .WithOne(t => t.Category)
             .HasForeignKey(t => t.CategoryId)
+            .IsRequired(false)
             .OnDelete(DeleteBehavior.SetNull);
     }
 }

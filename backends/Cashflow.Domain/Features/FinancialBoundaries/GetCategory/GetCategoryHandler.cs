@@ -22,7 +22,15 @@ public class GetCategoryHandler
         _authenticatedUser = authenticatedUser;
     }
 
-    public record Response(long Id, string Name, double? MaximumBudgetInvestment, decimal? MaximumMoneyInvestment, long TotalTransactionsRegistered, bool Active);
+    public record Response(
+        long Id,
+        string Name,
+        double? MaximumBudgetInvestment,
+        decimal? MaximumMoneyInvestment,
+        long TotalTransactionsRegistered,
+        bool Active,
+        long? BucketId = null,
+        string? BucketName = null);
 
     public async Task<Response> HandleAsync(long id, CancellationToken cancellationToken)
     {
@@ -36,8 +44,10 @@ public class GetCategoryHandler
                                                                           c.Name,
                                                                           c.MaximumBudgetInvestment,
                                                                           c.MaximumMoneyInvestment,
-                                                                          c.Transactions.Count,
-                                                                          c.Active))
+                                                                          c.Transactions.Count(t => !t.Deleted && t.Active),
+                                                                          c.Active,
+                                                                          c.BucketId,
+                                                                          c.Bucket != null ? c.Bucket.Nickname : null))
                                                 .FirstOrDefaultAsync(cancellationToken);
 
         if (result is null)

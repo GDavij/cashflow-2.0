@@ -1,5 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { CashflowStoreService } from './cashflow-store.service';
+import {
+  TEST_BUCKETS,
+  TEST_CATEGORIES,
+  buildTestTransactions,
+} from '../testing/cashflow-fixtures';
 
 describe('CashflowStoreService', () => {
   let store: CashflowStoreService;
@@ -7,6 +12,7 @@ describe('CashflowStoreService', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({});
     store = TestBed.inject(CashflowStoreService);
+    store.seedFixtures(TEST_CATEGORIES, TEST_BUCKETS, buildTestTransactions());
   });
 
   it('should compute add, remove, and set (overwrite) bucket operations accurately', () => {

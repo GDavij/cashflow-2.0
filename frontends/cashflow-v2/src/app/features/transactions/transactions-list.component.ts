@@ -60,8 +60,16 @@ export class TransactionsListComponent implements AfterViewInit, OnDestroy {
     this.filteredTransactions().slice(0, this.visibleCount()),
   );
 
+  readonly totalCount = computed(() =>
+    this.filter() === 'all'
+      ? Math.max(this.filteredTransactions().length, this.store.totalTransactionsCount())
+      : this.filteredTransactions().length,
+  );
+
   readonly hasMore = computed(
-    () => this.visibleCount() < this.filteredTransactions().length,
+    () =>
+      this.visibleCount() < this.filteredTransactions().length ||
+      (this.filter() === 'all' && this.store.hasNextTransactionPage()),
   );
 
   ngAfterViewInit(): void {
@@ -86,10 +94,18 @@ export class TransactionsListComponent implements AfterViewInit, OnDestroy {
   }
 
   loadMore(): void {
-    const total = this.filteredTransactions().length;
+    const loadedTotal = this.filteredTransactions().length;
+    const total = this.totalCount();
     const nextCount = Math.min(total, this.visibleCount() + this.pageSize);
     this.visibleCount.set(nextCount);
-    this.loadAnnouncement.set(`Exibindo ${nextCount} de ${total} transações.`);
+    if (
+      this.filter() === 'all' &&
+      nextCount > loadedTotal &&
+      this.store.hasNextTransactionPage()
+    ) {
+      this.store.loadMoreTransactions();
+    }
+    this.loadAnnouncement.set(`Exibindo ${Math.min(nextCount, loadedTotal)} de ${total} transações.`);
   }
 
   bucketLabel(bucketId: number): string {

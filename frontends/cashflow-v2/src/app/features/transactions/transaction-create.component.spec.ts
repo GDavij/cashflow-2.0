@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { CashflowStoreService } from '../../state/cashflow-store.service';
+import {
+  TEST_BUCKETS,
+  TEST_CATEGORIES,
+  buildTestTransactions,
+} from '../../testing/cashflow-fixtures';
 import { TransactionCreateComponent } from './transaction-create.component';
 
 describe('TransactionCreateComponent', () => {
@@ -8,6 +14,11 @@ describe('TransactionCreateComponent', () => {
       imports: [TransactionCreateComponent],
       providers: [provideRouter([])],
     }).compileComponents();
+    TestBed.inject(CashflowStoreService).seedFixtures(
+      TEST_CATEGORIES,
+      TEST_BUCKETS,
+      buildTestTransactions(),
+    );
   });
 
   it('should render native radio fieldset for bucket operations and compute projected balance', () => {

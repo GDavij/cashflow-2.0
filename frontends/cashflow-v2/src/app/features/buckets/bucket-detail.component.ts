@@ -1,4 +1,4 @@
-import { Component, ElementRef, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { Component, ElementRef, OnInit, ViewChild, effect, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
@@ -36,7 +36,20 @@ export class BucketDetailComponent implements OnInit {
     active: [true],
   });
 
+  constructor() {
+    effect(() => {
+      const buckets = this.store.buckets();
+      if (!this.bucket() && buckets.length > 0) {
+        this.syncBucketFromStore();
+      }
+    });
+  }
+
   ngOnInit(): void {
+    this.syncBucketFromStore();
+  }
+
+  private syncBucketFromStore(): void {
     const id = Number(this.route.snapshot.paramMap.get('id'));
     const found = this.store.buckets().find((b) => b.id === id) ?? this.store.buckets()[0] ?? null;
     if (found) {

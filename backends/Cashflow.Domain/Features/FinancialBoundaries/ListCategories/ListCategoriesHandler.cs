@@ -20,7 +20,16 @@ public class ListCategoriesHandler
         _authenticatedUser = authenticatedUser;
     }
 
-    public record Response(long Id, string Name, bool Active);
+    public record Response(
+        long Id,
+        string Name,
+        bool Active,
+        string BoundaryType = "none",
+        decimal? BoundaryValue = null,
+        long? BucketId = null,
+        string? BucketName = null,
+        int TotalTransactionsRegistered = 0,
+        decimal TotalAmount = 0m);
     
     public async Task<IEnumerable<Response>> HandleAsync(CancellationToken cancellationToken)
     {
@@ -29,7 +38,20 @@ public class ListCategoriesHandler
         var result = await _dbContext.Categories.Where(c => c.OwnerId == _authenticatedUser.Id && !c.Deleted)
                                                                 .OrderByDescending(c => c.Active)
                                                                 .ThenBy(c => c.Name)
-                                                                .Select(c => new Response(c.Id, c.Name, c.Active))
+                                                                .Select(c => new Response(
+                                                                    c.Id,
+                                                                    c.Name,
+                                                                    c.Active,
+                                                                    c.MaximumMoneyInvestment.HasValue
+                                                                        ? "money"
+                                                                        : c.MaximumBudgetInvestment.HasValue ? "percentage" : "none",
+                                                                    c.MaximumMoneyInvestment.HasValue
+                                                                        ? c.MaximumMoneyInvestment.Value
+                                                                        : c.MaximumBudgetInvestment.HasValue ? (decimal)c.MaximumBudgetInvestment.Value : null,
+                                                                    c.BucketId,
+                                                                    c.Bucket != null ? c.Bucket.Nickname : null,
+                                                                    c.Transactions.Count(t => !t.Deleted && t.Active),
+                                                                    c.Transactions.Where(t => !t.Deleted && t.Active).Sum(t => t.Value)))
                                                                 .ToListAsync(cancellationToken);
 
         _logger.LogInformation("Listed {0} categories for user with id {1}.", result.Count, _authenticatedUser.Id);

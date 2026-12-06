@@ -18,7 +18,7 @@
   <section class="island flex flex-col gap-4" aria-labelledby="tx-list-title">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <h2 id="tx-list-title" class="text-lg font-bold" style="color: var(--text-strong);">
-        Movimentações ({{ visibleTransactions().length }} de {{ filteredTransactions().length }})
+        Movimentações ({{ visibleTransactions().length }} de {{ totalCount() }})
       </h2>
 
       <div class="flex flex-wrap gap-2" role="group" aria-label="Filtrar movimentações">

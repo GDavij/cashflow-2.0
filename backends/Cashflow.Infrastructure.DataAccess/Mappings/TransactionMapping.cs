@@ -14,11 +14,28 @@ internal class TransactionMapping : OwnableEntityMapping<Transaction>
         builder.HasOne(t => t.BankAccount)
             .WithMany(b => b.Transactions)
             .HasForeignKey(t => t.BankAccountId)
-            .IsRequired();
+            .IsRequired(false);
+
+        builder.HasOne(t => t.Bucket)
+            .WithMany(b => b.Transactions)
+            .HasForeignKey(t => t.BucketId)
+            .IsRequired(false)
+            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasOne(t => t.Category)
                .WithMany(c => c.Transactions)
                .HasForeignKey(t => t.CategoryId)
+               .IsRequired(false)
+               .OnDelete(DeleteBehavior.SetNull);
+
+        builder.Property(t => t.Operation)
+               .HasColumnName("Operation")
+               .HasConversion<short>()
+               .IsRequired();
+
+        builder.Property(t => t.Direction)
+               .HasColumnName("Direction")
+               .HasConversion<short>()
                .IsRequired();
 
         builder.Property(t => t.Description)
