@@ -65,7 +65,20 @@ jobs:
     name: Playwright E2E & Accessibility (WCAG 2.2 AA)
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    needs: frontend-build-test
+    needs: [frontend-build-test, backend-unit]
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest@sha256:ea23d20f3e6130217a2e6228930dab47d061774b116d9ddda4a524d6b6085df1
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_SA_PASSWORD: "Cashflow_E2E_Strong_Password_2026!"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P Cashflow_E2E_Strong_Password_2026! -C -Q 'SELECT 1' || /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P Cashflow_E2E_Strong_Password_2026! -Q 'SELECT 1'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: frontends/cashflow-v2
@@ -74,6 +87,11 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf # v5.4.0
+        with:
+          dotnet-version: "10.0.x"
 
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -88,8 +106,36 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Run Playwright E2E + axe-core suite
+      - name: Start Cashflow.API for E2E
+        working-directory: .
+        env:
+          ASPNETCORE_ENVIRONMENT: Development
+          ASPNETCORE_URLS: http://127.0.0.1:5055
+          ConnectionStrings__DefaultConnection: Server=127.0.0.1,1433;Database=CASHFLOW;User Id=sa;Password=Cashflow_E2E_Strong_Password_2026!;TrustServerCertificate=True;
+          E2E__SeedDatabase: "true"
+        run: |
+          dotnet run --project backends/Cashflow.API/Cashflow.API.csproj --no-launch-profile > /tmp/cashflow-api.log 2>&1 &
+          API_PID=$!
+          echo "API_PID=$API_PID" >> "$GITHUB_ENV"
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:5055/api/buckets >/dev/null; then
+              echo "Cashflow.API is ready."
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/cashflow-api.log
+          exit 1
+
+      - name: Run Playwright E2E + axe-core suite against real API
         run: npm run test:e2e
+
+      - name: Stop Cashflow.API
+        if: always()
+        run: |
+          if [ -n "${API_PID:-}" ]; then
+            kill "$API_PID" || true
+          fi
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
@@ -98,6 +144,85 @@ jobs:
           name: playwright-report
           path: frontends/cashflow-v2/playwright-report/
           retention-days: 7
+
+  backend-unit:
+    name: Backend Build, Vuln Scan & Unit Tests (.NET 10)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf # v5.4.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore & build solution (-warnaserror)
+        run: |
+          dotnet restore backends/Cashflow.sln
+          dotnet build backends/Cashflow.sln --no-restore -warnaserror
+
+      - name: NuGet vulnerability scan (blocking)
+        run: |
+          dotnet list backends/Cashflow.sln package --vulnerable --include-transitive | tee /tmp/dotnet-vuln.txt
+          if grep -q "has the following vulnerable packages" /tmp/dotnet-vuln.txt; then
+            echo "Vulnerable NuGet packages detected!"
+            exit 1
+          fi
+
+      - name: Run offline Domain unit tests with coverage
+        run: |
+          dotnet test backends/Cashflow.Domain.Tests/Cashflow.Domain.Tests.csproj \
+            --no-build \
+            --collect:"XPlat Code Coverage" \
+            --results-directory backends/TestResults/unit
+
+      - name: Upload backend unit coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-unit-coverage
+          path: backends/TestResults/unit/
+          retention-days: 14
+
+  backend-integration:
+    name: Backend Integration Tests (SQL Server 2022 Testcontainers)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    needs: backend-unit
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf # v5.4.0
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Restore & build integration tests
+        run: |
+          dotnet restore backends/Cashflow.sln
+          dotnet build backends/Cashflow.sln --no-restore -warnaserror
+
+      - name: Run Integration Tests against SQL Server 2022
+        run: |
+          dotnet test backends/Cashflow.Integration.Tests/Cashflow.Integration.Tests.csproj \
+            --no-build \
+            --collect:"XPlat Code Coverage" \
+            --results-directory backends/TestResults/integration
+
+      - name: Upload backend integration coverage
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: backend-integration-coverage
+          path: backends/TestResults/integration/
+          retention-days: 14
 
   dependency-review:
     name: Dependency Review
@@ -119,23 +244,33 @@ jobs:
           fail-on-severity: low
 
   codeql:
-    name: CodeQL (JS/TS)
+    name: CodeQL (${{ matrix.language }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       actions: read
       contents: read
       security-events: write
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [csharp, javascript-typescript]
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Setup .NET SDK
+        if: matrix.language == 'csharp'
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf # v5.4.0
+        with:
+          dotnet-version: "10.0.x"
+
       - name: Initialize CodeQL
         uses: github/codeql-action/init@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
         with:
-          languages: javascript-typescript
+          languages: ${{ matrix.language }}
 
       - name: Autobuild
         uses: github/codeql-action/autobuild@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
@@ -143,7 +278,37 @@ jobs:
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
         with:
-          category: /language:javascript-typescript
+          category: /language:${{ matrix.language }}
+
+  trivy:
+    name: Config & Dependency Scan (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run Trivy misconfiguration scan (dev-ops)
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # 0.36.0
+        with:
+          scan-type: config
+          scan-ref: dev-ops
+          severity: CRITICAL,HIGH
+          exit-code: "1"
+          format: table
+          output: trivy-config-report.txt
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: trivy-report
+          path: trivy-config-report.txt
+          retention-days: 14
 
   gitleaks:
     name: Secret Scan (Gitleaks)

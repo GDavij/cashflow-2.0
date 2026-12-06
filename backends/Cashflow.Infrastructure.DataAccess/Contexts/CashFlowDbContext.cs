@@ -15,6 +15,7 @@ internal class CashflowDbContext : DbContext, ICashflowDbContext
     public DbSet<AccountType> AccountTypes { get; init; }
     public DbSet<AuditionEvent> AuditionEvents { get; init; }
     public DbSet<BankAccount> BankAccounts { get; init; }
+    public DbSet<Bucket> Buckets { get; init; }
     public DbSet<Category> Categories { get; init; }
     public DbSet<Recurrency> Recurrencies { get; init; }
     public DbSet<RecurrencyTime> RecurrenciesTime { get; init; }

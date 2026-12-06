@@ -50,4 +50,8 @@ app.MapGet("/", () =>
     return $"Running in Environment: {app.Environment.EnvironmentName}";
 });
 
+await app.SeedE2EDatabaseAsync();
+
 app.Run();
+
+public partial class Program { }

@@ -1,5 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { CashflowStoreService } from '../../state/cashflow-store.service';
+import {
+  TEST_BUCKETS,
+  TEST_CATEGORIES,
+  buildTestTransactions,
+} from '../../testing/cashflow-fixtures';
 import { BucketDetailComponent } from './bucket-detail.component';
 
 describe('BucketDetailComponent', () => {
@@ -14,6 +20,12 @@ describe('BucketDetailComponent', () => {
         },
       ],
     }).compileComponents();
+
+    TestBed.inject(CashflowStoreService).seedFixtures(
+      TEST_CATEGORIES,
+      TEST_BUCKETS,
+      buildTestTransactions(),
+    );
 
     const fixture = TestBed.createComponent(BucketDetailComponent);
     fixture.detectChanges();
@@ -40,6 +52,12 @@ describe('BucketDetailComponent', () => {
         },
       ],
     }).compileComponents();
+
+    TestBed.inject(CashflowStoreService).seedFixtures(
+      TEST_CATEGORIES,
+      TEST_BUCKETS,
+      buildTestTransactions(),
+    );
 
     const fixture = TestBed.createComponent(BucketDetailComponent);
     fixture.detectChanges();

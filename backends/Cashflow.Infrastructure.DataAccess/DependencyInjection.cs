@@ -19,7 +19,7 @@ public static class DependencyInjection
                 cfg.EnableSensitiveDataLogging();
             }
             
-            cfg.UseAzureSql(configuration.GetConnectionString("DefaultConnection"));
+            cfg.UseSqlServer(configuration.GetConnectionString("DefaultConnection"));
         });
 
         return services;

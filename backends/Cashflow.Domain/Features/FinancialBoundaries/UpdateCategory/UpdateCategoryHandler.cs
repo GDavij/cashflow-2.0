@@ -24,7 +24,7 @@ public class UpdateCategoryHandler
         _authenticatedUser = authenticatedUser;
     }
 
-    public record Request(string Name, double? MaximumBudgetInvestment, decimal? MaximumMoneyInvestment, bool Active);
+    public record Request(string Name, double? MaximumBudgetInvestment, decimal? MaximumMoneyInvestment, bool Active, long? BucketId = null);
     public record Response(long Id);
 
     public async Task<Response> HandleAsync(long id, Request request)
@@ -87,6 +87,8 @@ public class UpdateCategoryHandler
             _logger.LogInformation("Deactivating category with id {0}.", category.Id);
             category.Deactivate();
         }
+
+        category.AssignToBucket(request.BucketId);
 
         await _dbContext.SaveChangesAsync();
         return new Response(category.Id);

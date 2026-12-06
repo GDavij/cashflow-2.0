@@ -9,5 +9,5 @@ public class User : OwnableEntity<User>
     public required string Username { get; init; }
     public DateTime BirthDate { get; init; }
     public short RoleId { get; init; }
-    public Role Role { get; init; }
+    public Role Role { get; init; } = null!;
 }

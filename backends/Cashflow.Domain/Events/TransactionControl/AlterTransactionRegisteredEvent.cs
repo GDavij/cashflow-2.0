@@ -8,7 +8,7 @@ public class AlterTransactionRegisteredEvent : BaseEvent
 {
     public long? BankAccountId { get; set; }
     public long? CategoryId { get; set; }
-    public string Motive { get; set; }
+    public string Motive { get; set; } = string.Empty;
     public DateTime DoneAt { get; set; }
     public decimal AlteredValue { get; set; }
     

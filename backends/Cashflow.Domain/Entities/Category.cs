@@ -9,7 +9,9 @@ public class Category : OwnableEntity<Category>
 {
     public double? MaximumBudgetInvestment { get; private set; }
     public decimal? MaximumMoneyInvestment { get; private set; }
-    public string Name { get; private set; }
+    public long? BucketId { get; private set; }
+    public Bucket? Bucket { get; private set; }
+    public string Name { get; private set; } = string.Empty;
 
     public ICollection<Transaction> Transactions { get; init; } = new List<Transaction>();
 
@@ -19,6 +21,11 @@ public class Category : OwnableEntity<Category>
     public Category(string name) : base()
     {
         Name = name;
+    }
+
+    public void AssignToBucket(long? bucketId)
+    {
+        BucketId = bucketId;
     }
 
     public void ChangeNameTo(string newName)

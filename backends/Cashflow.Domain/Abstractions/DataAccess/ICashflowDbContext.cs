@@ -9,6 +9,7 @@ public interface ICashflowDbContext
     DbSet<AccountType> AccountTypes { get; init; }
     DbSet<AuditionEvent> AuditionEvents { get; init; }
     DbSet<BankAccount> BankAccounts { get; init; }
+    DbSet<Bucket> Buckets { get; init; }
     DbSet<Category> Categories { get; init; }
     DbSet<Recurrency> Recurrencies { get; init; }
     DbSet<RecurrencyTime> RecurrenciesTime { get; init; }
