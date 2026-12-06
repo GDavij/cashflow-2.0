@@ -12,21 +12,23 @@ using Xunit;
 
 namespace Cashflow.Domain.Tests;
 
-public class CategoryTests
+public sealed class CategoryTests
 {
     [Fact]
-    public void Category_RenameAndBoundaryChanges_UpdateStateAndRaiseEvents()
+    public void Category_ShouldUpdateStateAndRaiseDomainEvents_WhenRenamedAndBoundariesChanged()
     {
+        // Arrange
         var category = new Category("Groceries");
 
+        // Act
         category.ChangeNameTo("Food");
         category.UseMaximumMoneyInvestmentOf(500m);
         category.RemoveMaximumMoneyInvestmentBoundary();
         category.UseMaximumBudgetInvestmentOf(25.0);
         category.RemoveMaximumBudgetInvestmentBoundary();
-
         var events = category.Invoke().ToList();
 
+        // Assert
         category.Name.Should().Be("Food");
         category.MaximumMoneyInvestment.Should().BeNull();
         category.MaximumBudgetInvestment.Should().BeNull();
@@ -41,17 +43,23 @@ public class CategoryTests
     [InlineData("", false)]
     [InlineData("A", false)]
     [InlineData("Utilities", true)]
-    public void CreateCategoryRequestValidator_ValidatesName(string name, bool expectedValid)
+    public void CreateCategoryRequestValidator_ShouldValidateNameLength_WhenRequestIsValidated(string name, bool expectedValid)
     {
+        // Arrange
         var validator = new CreateCategoryRequestValidator();
-        var result = validator.Validate(new CreateCategoryHandler.Request(name, null, 100m));
+        var request = new CreateCategoryHandler.Request(name, null, 100m);
 
+        // Act
+        var result = validator.Validate(request);
+
+        // Assert
         result.IsValid.Should().Be(expectedValid);
     }
 
     [Fact]
-    public async Task CreateCategoryHandler_Throws_WhenBothConstraintsProvided()
+    public async Task CreateCategoryHandler_ShouldThrow_WhenBothFinancialConstraintsAreProvided()
     {
+        // Arrange
         var dbContext = new Mock<ICashflowDbContext>();
         var categories = new List<Category>().BuildMockDbSet();
         dbContext.Setup(c => c.Categories).Returns(categories.Object);
@@ -64,14 +72,17 @@ public class CategoryTests
             dbContext.Object,
             user.Object);
 
+        // Act
         var act = () => handler.HandleAsync(new CreateCategoryHandler.Request("Travel", 10.0, 500m));
 
+        // Assert
         await act.Should().ThrowAsync<AttempToAddMoreThanOneFinancialConstraintException>();
     }
 
     [Fact]
-    public async Task CreateCategoryHandler_CreatesCategory_WhenValidAndUnique()
+    public async Task CreateCategoryHandler_ShouldPersistCategory_WhenRequestIsValidAndUnique()
     {
+        // Arrange
         var dbContext = new Mock<ICashflowDbContext>();
         var categories = new List<Category>().BuildMockDbSet();
         dbContext.Setup(c => c.Categories).Returns(categories.Object);
@@ -85,8 +96,10 @@ public class CategoryTests
             dbContext.Object,
             user.Object);
 
+        // Act
         var response = await handler.HandleAsync(new CreateCategoryHandler.Request("Housing", null, 1500m));
 
+        // Assert
         response.Should().NotBeNull();
         dbContext.Verify(c => c.Categories.Add(It.Is<Category>(cat => cat.Name == "Housing" && cat.MaximumMoneyInvestment == 1500m)), Times.Once);
         dbContext.Verify(c => c.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
